@@ -1,11 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { Type } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
-import {
-  createRegistry,
-  Harness,
-  type ToolRegistration,
-} from "@earendil-works/pi-durable";
+import { createRegistry, Harness } from "@earendil-works/pi-durable";
+import type { ToolRegistration } from "@earendil-works/pi-durable";
 import { PiHarness } from "agents/harness/pi";
 import { Lifecycle } from "agents/lifecycle";
 
@@ -81,7 +78,7 @@ export class Brain extends DurableObject<Env> {
             // token limit long before that. Compact near 150K tokens instead.
             compaction: {
               reserveTokens: Math.max(
-                16384,
+                16_384,
                 this.ai(this.env.MODEL).contextWindow - 150_000,
               ),
             },
@@ -125,7 +122,9 @@ export class Brain extends DurableObject<Env> {
             created_at: string;
           }>("SELECT * FROM brain_captures WHERE id=?", delivery.id)
           .toArray()[0];
-        if (this.store.isArchived(delivery.id)) continue;
+        if (this.store.isArchived(delivery.id)) {
+          continue;
+        }
         await this.submitCapture(capture);
         pending = true;
         continue;
@@ -133,13 +132,16 @@ export class Brain extends DurableObject<Env> {
       const operation = operations.find((op) => op.operationId === delivery.id);
       if (operation) {
         this.store.result(delivery.id, { status: operation.status }, false);
-        if (operation.status !== "parked") pending = true;
-      } else
+        if (operation.status !== "parked") {
+          pending = true;
+        }
+      } else {
         this.store.result(
           delivery.id,
           await this.harness.wait(delivery.id),
           true,
         );
+      }
     }
     return (
       pending || this.store.deliveries().some((d) => d.state === "pending")
@@ -157,7 +159,9 @@ export class Brain extends DurableObject<Env> {
       { operationId: capture.id },
     );
     this.store.accepted(capture.id);
-    if (receipt.accepted) await this.scheduleDashboard();
+    if (receipt.accepted) {
+      await this.scheduleDashboard();
+    }
     return receipt;
   }
 
@@ -191,11 +195,13 @@ export class Brain extends DurableObject<Env> {
       },
       {
         reasoning: "low",
-        maxTokens: 10000,
-        signal: AbortSignal.timeout(90000),
+        maxTokens: 10_000,
+        signal: AbortSignal.timeout(90_000),
       },
     );
-    if (response.stopReason === "error") throw new Error(response.errorMessage);
+    if (response.stopReason === "error") {
+      throw new Error(response.errorMessage);
+    }
     const text = response.content
       .filter((part) => part.type === "text")
       .map((part) => part.text)
@@ -215,7 +221,7 @@ export class Brain extends DurableObject<Env> {
       replay: "safe",
       execute: async ({ query }) => {
         const lexical = this.store.search(query);
-        let semantic: unknown[] = [];
+        let semantic: Array<unknown> = [];
         if (this.env.MEMORY) {
           try {
             const embedding = await this.embed(query);
@@ -241,12 +247,12 @@ export class Brain extends DurableObject<Env> {
       replay: "safe",
       execute: async ({ id }) => {
         const record = this.store.get(id);
+        // Only items have a parent and linked context.
+        const item = record?.kind === "item" ? record : null;
         return output({
           record,
-          parent: record?.parent_id ? this.store.get(record.parent_id) : null,
-          context: (record?.context_ids ?? []).map((key: string) =>
-            this.store.get(key),
-          ),
+          parent: item?.parent_id ? this.store.get(item.parent_id) : null,
+          context: (item?.context_ids ?? []).map((key) => this.store.get(key)),
           children: this.store.list().filter((item) => item.parent_id === id),
           related: this.store
             .list()
@@ -324,16 +330,7 @@ export class Brain extends DurableObject<Env> {
         {
           key: "known_context",
           render: () =>
-            JSON.stringify(
-              contextForPrompt(
-                this.store.list("context") as unknown as Array<{
-                  id: string;
-                  title: string;
-                  body: string;
-                  core?: boolean;
-                }>,
-              ),
-            ),
+            JSON.stringify(contextForPrompt(this.store.list("context"))),
         },
         { key: "areas", render: () => JSON.stringify(this.store.areas()) },
       ],
@@ -343,12 +340,15 @@ export class Brain extends DurableObject<Env> {
     const result = await this.env.AI.run("@cf/baai/bge-base-en-v1.5", {
       text: [text.slice(0, 6000)],
     });
-    if (!("data" in result) || !result.data?.[0])
+    if (!("data" in result) || !result.data?.[0]) {
       throw new Error("Embedding unavailable");
+    }
     return result.data[0];
   }
   async indexRecords() {
-    if (!this.env.MEMORY) return;
+    if (!this.env.MEMORY) {
+      return;
+    }
     const rows = this.store.sql
       .exec<{ id: string; version: number }>(
         "SELECT * FROM brain_index_outbox LIMIT 5",
@@ -356,7 +356,9 @@ export class Brain extends DurableObject<Env> {
       .toArray();
     for (const row of rows) {
       const record = this.store.get(row.id);
-      if (!record) continue;
+      if (!record) {
+        continue;
+      }
       const values = await this.embed(JSON.stringify(record));
       await this.env.MEMORY.upsert([{ id: row.id, values }]);
       this.store.sql.exec(
@@ -374,7 +376,7 @@ export class Brain extends DurableObject<Env> {
       this.modelReady = this.harness
         .session()
         .setModel(this.ai(this.env.MODEL))
-        .catch((error) => {
+        .catch((error: unknown) => {
           this.modelReady = undefined;
           throw error;
         });
@@ -387,8 +389,9 @@ export class Brain extends DurableObject<Env> {
     const id = data.id ?? crypto.randomUUID();
     this.store.capture(id, data.text, data.source);
     // A retry of a cleared message must not rerun its already-applied mutations.
-    if (this.store.isArchived(id) || this.store.completed(id))
+    if (this.store.isArchived(id) || this.store.completed(id)) {
       return { id, accepted: false };
+    }
     // The durable delivery row and job exist before Pi submission; retries repair any gap.
     await this.background.schedule();
     const row = this.store.sql

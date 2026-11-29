@@ -1,19 +1,22 @@
-import { contextInput, ftsQuery, itemInput, type Item } from "./domain";
-import {
-  defaultAreas,
-  validatePlan,
-  type SavedPlan,
-  type Area,
-} from "./dashboard";
+import { contextInput, ftsQuery, itemInput, parseOwnJson } from "./domain";
+import type {
+  ContextInput,
+  ContextRecord,
+  Item,
+  ItemInput,
+  StoredRecord,
+} from "./domain";
+import { defaultAreas, validatePlan } from "./dashboard";
+import type { Area, DashboardPlan } from "./dashboard";
 import { z } from "zod";
 
-type Cursor<T> = Iterable<T> & { toArray(): T[] };
+type Cursor<T> = Iterable<T> & { toArray(): Array<T> };
 export interface SQL {
   exec<
     T extends Record<string, SqlStorageValue> = Record<string, SqlStorageValue>,
   >(
     query: string,
-    ...bindings: (string | number | null)[]
+    ...bindings: Array<string | number | null>
   ): Cursor<T>;
 }
 export class Store {
@@ -41,12 +44,13 @@ export class Store {
     sql.exec(
       "INSERT OR IGNORE INTO brain_deliveries (id) SELECT id FROM brain_captures WHERE source != 'manual' AND id NOT IN (SELECT id FROM brain_archived_captures)",
     );
-    for (const area of defaultAreas)
+    for (const area of defaultAreas) {
       this.sql.exec(
         "INSERT OR IGNORE INTO brain_areas VALUES (?, ?)",
         area.id,
         area.title,
       );
+    }
   }
   accepted(id: string) {
     this.sql.exec(
@@ -82,19 +86,20 @@ export class Store {
     );
   }
   health(component: string, error?: unknown) {
-    if (error !== undefined)
+    if (error !== undefined) {
       this.sql.exec(
         "INSERT INTO brain_health (component,last_error,last_error_at) VALUES (?,?,?) ON CONFLICT(component) DO UPDATE SET last_error=excluded.last_error,last_error_at=excluded.last_error_at",
         component,
         String(error instanceof Error ? error.message : error).slice(0, 2000),
         new Date().toISOString(),
       );
-    else
+    } else {
       this.sql.exec(
         "INSERT INTO brain_health (component,last_success) VALUES (?,?) ON CONFLICT(component) DO UPDATE SET last_success=excluded.last_success,last_error=NULL",
         component,
         new Date().toISOString(),
       );
+    }
   }
   conversation() {
     return this.sql
@@ -112,17 +117,17 @@ export class Store {
       .map(({ result, ...capture }) => ({
         ...capture,
         result: result
-          ? (JSON.parse(result) as {
+          ? parseOwnJson<{
               status: string;
               text?: string;
               reason?: string;
               detail?: string;
-            })
+            }>(result)
           : { status: "queued" },
       }));
   }
   exportData() {
-    const tables: Record<string, unknown[]> = {};
+    const tables: Record<string, Array<unknown>> = {};
     const existing = new Set(
       this.sql
         .exec<{ name: string }>(
@@ -150,10 +155,11 @@ export class Store {
       "pi_document_revisions",
       "pi_tasks",
     ]) {
-      if (existing.has(name))
+      if (existing.has(name)) {
         tables[name] = this.sql
           .exec(`SELECT * FROM ${name} ORDER BY rowid`)
           .toArray();
+      }
     }
     return {
       format: "brain-export",
@@ -186,7 +192,7 @@ export class Store {
       health: this.sql.exec("SELECT * FROM brain_health").toArray(),
     };
   }
-  areas(): Area[] {
+  areas(): Array<Area> {
     return this.sql
       .exec<Area>("SELECT * FROM brain_areas ORDER BY rowid")
       .toArray();
@@ -203,25 +209,28 @@ export class Store {
     return {
       revision: row.revision,
       saved:
-        row.plan && row.generated_at
-          ? ({
-              revision: row.plan_revision!,
+        row.plan && row.generated_at && row.plan_revision !== null
+          ? {
+              revision: row.plan_revision,
               generated_at: row.generated_at,
-              plan: JSON.parse(row.plan),
-            } as SavedPlan)
+              plan: parseOwnJson<DashboardPlan>(row.plan),
+            }
           : null,
     };
   }
   publishDashboard(input: unknown, revision: number) {
     return this.transaction(() => {
-      if (this.dashboardState().revision !== revision) return false;
+      if (this.dashboardState().revision !== revision) {
+        return false;
+      }
       const plan = validatePlan(input, this.list());
-      for (const group of plan.groups)
+      for (const group of plan.groups) {
         this.sql.exec(
           "INSERT OR IGNORE INTO brain_areas VALUES (?, ?)",
           group.area_id,
           group.title,
         );
+      }
       this.sql.exec(
         "UPDATE brain_dashboard SET plan=?,plan_revision=?,generated_at=? WHERE id=1",
         JSON.stringify(plan),
@@ -241,8 +250,9 @@ export class Store {
             "SELECT command FROM brain_maintenance WHERE command = 'clear_conversation'",
           )
           .toArray().length
-      )
+      ) {
         return;
+      }
       const tables = new Set(
         this.sql
           .exec<{ name: string }>(
@@ -258,8 +268,9 @@ export class Store {
         this.sql
           .exec("SELECT id FROM pi_tasks WHERE status != 'terminal' LIMIT 1")
           .toArray().length
-      )
+      ) {
         return;
+      }
       if (
         tables.has("pi_submissions") &&
         this.sql
@@ -267,8 +278,9 @@ export class Store {
             "SELECT id FROM pi_submissions WHERE status IN ('queued', 'placed') LIMIT 1",
           )
           .toArray().length
-      )
+      ) {
         return;
+      }
       this.sql.exec(
         "INSERT OR IGNORE INTO brain_archived_captures SELECT id FROM brain_captures",
       );
@@ -284,7 +296,9 @@ export class Store {
         "pi_conversations",
         "pi_record_ids",
       ]) {
-        if (tables.has(table)) this.sql.exec(`DELETE FROM ${table}`);
+        if (tables.has(table)) {
+          this.sql.exec(`DELETE FROM ${table}`);
+        }
       }
       this.sql.exec(
         "DELETE FROM brain_maintenance WHERE command = 'clear_conversation'",
@@ -298,36 +312,50 @@ export class Store {
         .toArray().length > 0
     );
   }
-  get(id: string) {
+  get(id: string): StoredRecord | null {
     const row = this.sql
       .exec<{
         id: string;
-        kind: string;
+        kind: "item" | "context";
         data: string;
         version: number;
         updated_at: string;
         source_id: string;
       }>("SELECT * FROM brain_records WHERE id = ?", id)
       .toArray()[0];
-    return row
+    if (!row) {
+      return null;
+    }
+    const metadata = {
+      version: row.version,
+      updated_at: row.updated_at,
+      source_id: row.source_id,
+    };
+    return row.kind === "item"
       ? {
-          ...JSON.parse(row.data),
+          ...parseOwnJson<ItemInput>(row.data),
           id: row.id,
           kind: row.kind,
-          version: row.version,
-          updated_at: row.updated_at,
-          source_id: row.source_id,
+          ...metadata,
         }
-      : null;
+      : {
+          ...parseOwnJson<ContextInput>(row.data),
+          id: row.id,
+          kind: row.kind,
+          ...metadata,
+        };
   }
-  list(kind = "item"): Item[] {
+  list(): Array<Item>;
+  list(kind: "context"): Array<ContextRecord>;
+  list(kind: "item" | "context" = "item"): Array<Item | ContextRecord> {
     return this.sql
       .exec<{ id: string }>(
         "SELECT id FROM brain_records WHERE kind = ? ORDER BY updated_at DESC",
         kind,
       )
       .toArray()
-      .map((row) => this.get(row.id));
+      .map((row) => this.get(row.id))
+      .filter((record) => record !== null);
   }
   save(args: {
     id: string;
@@ -346,26 +374,35 @@ export class Store {
         )
         .toArray()[0];
       if (priorChange) {
-        const committed = JSON.parse(priorChange.after_data);
-        if (committed.id !== args.id || committed.source_id !== args.source_id)
+        const committed = parseOwnJson<StoredRecord>(priorChange.after_data);
+        if (
+          committed.id !== args.id ||
+          committed.source_id !== args.source_id
+        ) {
           throw new Error("Mutation ID already belongs to another change");
+        }
         return committed;
       }
       if (
         !this.sql
           .exec("SELECT id FROM brain_captures WHERE id = ?", args.source_id)
           .toArray().length
-      )
+      ) {
         throw new Error("Unknown source message");
+      }
       const previous = this.get(args.id);
-      if (args.intent === "create" && previous)
+      if (args.intent === "create" && previous) {
         throw new Error("Record already exists; use update_record");
-      if (args.intent === "update" && !previous)
+      }
+      if (args.intent === "update" && !previous) {
         throw new Error("Record not found; use create_record");
-      if ((previous?.version ?? 0) !== args.expected_version)
+      }
+      if ((previous?.version ?? 0) !== args.expected_version) {
         throw new Error("Version conflict: reload the record before editing");
-      if (previous && previous.kind !== args.kind)
+      }
+      if (previous && previous.kind !== args.kind) {
         throw new Error("Cannot change record kind");
+      }
       const schema = args.kind === "item" ? itemInput : contextInput;
       const patch = z.record(z.string(), z.unknown()).parse(args.data);
       const metadata = new Set([
@@ -376,9 +413,11 @@ export class Store {
         "source_id",
       ]);
       for (const key of Object.keys(patch)) {
-        if (metadata.has(key)) delete patch[key];
-        else if (!(key in schema.shape))
+        if (metadata.has(key)) {
+          delete patch[key];
+        } else if (!(key in schema.shape)) {
           throw new Error(`Unknown record field: ${key}`);
+        }
       }
       // Omitted fields retain their current values; explicit null/empty values clear them.
       const data = schema.parse({ ...previous, ...patch });
@@ -387,22 +426,27 @@ export class Store {
         if (
           item.area_id &&
           !this.areas().some((area) => area.id === item.area_id)
-        )
+        ) {
           throw new Error("Unknown area");
+        }
         let ancestor = item.parent_id;
         const visited = new Set([args.id]);
         while (ancestor) {
-          if (visited.has(ancestor))
+          if (visited.has(ancestor)) {
             throw new Error("Parent relationship would form a cycle");
+          }
           visited.add(ancestor);
           const parent = this.get(ancestor);
-          if (!parent || parent.kind !== "item")
+          if (parent?.kind !== "item") {
             throw new Error("Parent must be an existing item");
+          }
           ancestor = parent.parent_id;
         }
-        for (const id of item.context_ids)
-          if (this.get(id)?.kind !== "context")
+        for (const id of item.context_ids) {
+          if (this.get(id)?.kind !== "context") {
             throw new Error("Unknown context record");
+          }
+        }
       }
       return this.write({
         id: args.id,
@@ -418,9 +462,9 @@ export class Store {
   // search, queues re-indexing, and marks the dashboard for a refresh.
   private write(args: {
     id: string;
-    kind: string;
-    data: Record<string, unknown>;
-    previous: Record<string, unknown> | null;
+    kind: "item" | "context";
+    data: ItemInput | ContextInput;
+    previous: StoredRecord | null;
     source_id: string;
     mutation_id: string;
   }) {
@@ -429,7 +473,7 @@ export class Store {
       ...args.data,
       id: args.id,
       kind: args.kind,
-      version: Number(args.previous?.version ?? 0) + 1,
+      version: (args.previous?.version ?? 0) + 1,
       updated_at: now,
       source_id: args.source_id,
     };
@@ -468,7 +512,9 @@ export class Store {
   }
   search(query: string) {
     const match = ftsQuery(query);
-    if (!match) return [];
+    if (!match) {
+      return [];
+    }
     return this.sql
       .exec<{ id: string; kind: string }>(
         "SELECT id, kind FROM brain_fts WHERE brain_fts MATCH ? ORDER BY rank LIMIT 30",
@@ -478,7 +524,12 @@ export class Store {
       .map((row) =>
         row.kind === "message"
           ? this.sql
-              .exec("SELECT * FROM brain_captures WHERE id = ?", row.id)
+              .exec<{
+                id: string;
+                text: string;
+                source: string;
+                created_at: string;
+              }>("SELECT * FROM brain_captures WHERE id = ?", row.id)
               .toArray()[0]
           : this.get(row.id),
       );
@@ -491,8 +542,9 @@ export class Store {
           id,
         )
         .toArray()[0];
-      if (previous && (previous.text !== text || previous.source !== source))
+      if (previous && (previous.text !== text || previous.source !== source)) {
         throw new Error("Capture ID already used for a different message");
+      }
       if (!previous) {
         this.sql.exec(
           "INSERT INTO brain_captures VALUES (?, ?, ?, ?)",
@@ -506,8 +558,9 @@ export class Store {
           id,
           text,
         );
-        if (source !== "manual")
+        if (source !== "manual") {
           this.sql.exec("INSERT INTO brain_deliveries (id) VALUES (?)", id);
+        }
       }
     });
   }

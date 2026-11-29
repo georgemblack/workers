@@ -10,7 +10,8 @@ import {
   Text,
 } from "@cloudflare/kumo";
 import { useState } from "react";
-import { createClient, type CreatedClient } from "../api";
+import { errorMessage, createClient } from "../api";
+import type { CreatedClient } from "../api";
 import { DialogActions, DialogHeader, LabeledValue } from "./shared";
 
 type Kind = "access" | "other";
@@ -21,7 +22,7 @@ const AUTH_METHODS = {
   none: "none (public + PKCE)",
 };
 
-function lines(text: string): string[] {
+function lines(text: string): Array<string> {
   return text
     .split("\n")
     .map((s) => s.trim())
@@ -54,7 +55,9 @@ export function NewClientDialog({
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setFormKey((key) => key + 1);
+    if (open) {
+      setFormKey((key) => key + 1);
+    }
   }
 
   return (
@@ -113,14 +116,16 @@ function NewClientForm({
         }),
       );
       onCreated();
-    } catch (e) {
-      setError((e as Error).message);
+    } catch (error_) {
+      setError(errorMessage(error_));
     } finally {
       setBusy(false);
     }
   }
 
-  if (created) return <CreatedClientDetails kind={kind} client={created} onDone={onDone} />;
+  if (created) {
+    return <CreatedClientDetails kind={kind} client={created} onDone={onDone} />;
+  }
 
   return (
     <div className="grid gap-4">
@@ -130,7 +135,7 @@ function NewClientForm({
         legend="Type"
         appearance="segmented"
         value={kind}
-        onValueChange={(value) => setKind(value as Kind)}
+        onValueChange={(value) => setKind(value)}
       >
         <Radio.Item label="Cloudflare Access" value="access" />
         <Radio.Item label="Other app" value="other" />
@@ -178,11 +183,11 @@ function NewClientForm({
         label="Token endpoint auth method"
         className="w-full"
         value={method}
-        onValueChange={(value) => setMethod((value as string | null) ?? "client_secret_basic")}
+        onValueChange={(value) => setMethod(value ?? "client_secret_basic")}
         items={AUTH_METHODS}
       />
       <DialogActions>
-        <Button variant="primary" loading={busy} onClick={submit}>
+        <Button variant="primary" loading={busy} onClick={() => void submit()}>
           Create
         </Button>
       </DialogActions>
@@ -202,8 +207,10 @@ function CreatedClientDetails({
   onDone: () => void;
 }) {
   const origin = location.origin;
-  const values: [string, string][] = [["Client ID", client.client_id]];
-  if (client.client_secret) values.push(["Client secret", client.client_secret]);
+  const values: Array<[string, string]> = [["Client ID", client.client_id]];
+  if (client.client_secret) {
+    values.push(["Client secret", client.client_secret]);
+  }
   if (kind === "access") {
     values.push(
       ["Auth URL", `${origin}/authorize`],

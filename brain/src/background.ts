@@ -1,7 +1,5 @@
-import {
-  LifecycleCapability,
-  type LifecycleJobOutcome,
-} from "agents/lifecycle";
+import { LifecycleCapability } from "agents/lifecycle";
+import type { LifecycleJobOutcome } from "agents/lifecycle";
 import type { Store } from "./store";
 
 /** Repairs capture/submit gaps, caches completed replies, and drains vector writes. */
@@ -14,13 +12,17 @@ export class BackgroundWork extends LifecycleCapability {
   ) {
     super("brain-background");
   }
+  // The lifecycle runner awaits onStart, though the base class declares it as returning nothing.
+  // oxlint-disable-next-line typescript/no-misused-promises
   async onStart() {
     await this.schedule();
   }
   async schedule() {
-    if (this.lifecycle.status() === "zero") await this.lifecycle.ready();
+    if (this.lifecycle.status() === "zero") {
+      await this.lifecycle.ready();
+    }
     const existing = this.lifecycle.jobs.get("reconcile");
-    if (!existing || existing.time > Date.now() + 2000)
+    if (!existing || existing.time > Date.now() + 2000) {
       await this.lifecycle.jobs.push({
         id: "reconcile",
         fn: "reconcile",
@@ -28,11 +30,12 @@ export class BackgroundWork extends LifecycleCapability {
         singleflight: true,
         hungTimeoutSeconds: 120,
       });
+    }
   }
   async onJob(): Promise<LifecycleJobOutcome> {
     try {
       const pending = await this.reconcile();
-      if (this.indexEnabled)
+      if (this.indexEnabled) {
         try {
           await this.index();
           this.store.health("index");
@@ -40,6 +43,7 @@ export class BackgroundWork extends LifecycleCapability {
           this.store.health("index", error);
           throw error;
         }
+      }
       this.store.health("background");
       const backlog = this.store.diagnostics().index_backlog;
       // Re-read after awaited work so a concurrent capture cannot lose its wake.
@@ -47,13 +51,14 @@ export class BackgroundWork extends LifecycleCapability {
         pending ||
         (this.indexEnabled && backlog) ||
         this.store.deliveries().length
-      )
+      ) {
         return { rescheduleAt: Date.now() + 5000 };
+      }
     } catch (error) {
       this.store.health("background", error);
       return {
         rescheduleAt:
-          Date.now() + (this.store.deliveries().length ? 5000 : 60000),
+          Date.now() + (this.store.deliveries().length ? 5000 : 60_000),
       };
     }
   }

@@ -15,7 +15,7 @@ function SignOut() {
   return (
     <FlowPage>
       {done ? (
-        <Text>You're signed out.</Text>
+        <Text>You&apos;re signed out.</Text>
       ) : (
         <form method="post" action="/logout">
           {[...params].map(([name, value]) => (

@@ -46,7 +46,10 @@ export async function addEvent(db: D1Database, event: CalendarEvent, now: number
 
 // The next few calendar events still in progress or ahead, ordered by start
 // time. This includes all-day events.
-export async function getUpcomingEvents(db: D1Database, now: number): Promise<CalendarEvent[]> {
+export async function getUpcomingEvents(
+  db: D1Database,
+  now: number,
+): Promise<Array<CalendarEvent>> {
   const { results } = await db
     .prepare("SELECT * FROM calendar_events WHERE end_ms >= ? ORDER BY start_ms ASC LIMIT ?")
     .bind(now, MAX_UPCOMING_EVENTS)

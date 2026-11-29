@@ -13,7 +13,9 @@ function errorMessage(err: unknown): string {
 // Tapping a notification opens /open/<token>, which moves that email back to the inbox.
 async function handleOpen(env: CloudflareBindings, token: string): Promise<Response> {
   const emailId = await getOpenToken(env, token);
-  if (!emailId) return new Response("Not found", { status: 404 });
+  if (!emailId) {
+    return new Response("Not found", { status: 404 });
+  }
 
   const config = await getConfig(env);
   await moveAndMarkRead(env, config, emailId, "inbox");
@@ -24,12 +26,14 @@ async function handleOpen(env: CloudflareBindings, token: string): Promise<Respo
 export default {
   async fetch(req: Request, env: CloudflareBindings): Promise<Response> {
     const match = new URL(req.url).pathname.match(/^\/open\/([^/]+)$/);
-    if (req.method !== "GET" || !match) return new Response("Not found", { status: 404 });
+    if (req.method !== "GET" || !match) {
+      return new Response("Not found", { status: 404 });
+    }
 
     try {
       return await handleOpen(env, match[1]);
-    } catch (err) {
-      console.error({ event: "open", error: errorMessage(err) });
+    } catch (error) {
+      console.error({ event: "open", error: errorMessage(error) });
       return new Response("Error", { status: 500 });
     }
   },
@@ -37,10 +41,10 @@ export default {
   async scheduled(_event: ScheduledController, env: CloudflareBindings): Promise<void> {
     try {
       await processInbox(env);
-    } catch (err) {
-      console.error({ event: "run", error: errorMessage(err) });
+    } catch (error) {
+      console.error({ event: "run", error: errorMessage(error) });
       // Rethrow so the cron invocation is marked as failed.
-      throw err;
+      throw error;
     }
   },
 } satisfies ExportedHandler<CloudflareBindings>;

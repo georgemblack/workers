@@ -1,4 +1,6 @@
-import { Hono, type Context } from "hono";
+import { Hono } from "hono";
+import type { Context } from "hono";
+import type { JWTPayload } from "jose";
 import { logEvent } from "../audit";
 import {
   consumeAuthCode,
@@ -7,9 +9,8 @@ import {
   hashSecret,
   putAuthCode,
   putRefreshToken,
-  type AuthCodeRecord,
-  type Client,
 } from "../storage";
+import type { AuthCodeRecord, Client } from "../storage";
 import { loadSigningKey, signJwt } from "../keys";
 import {
   clearTxCookie,
@@ -18,8 +19,8 @@ import {
   PENDING_AUTH_COOKIE,
   readTxCookie,
   setTxCookie,
-  type PendingAuth,
 } from "../session";
+import type { PendingAuth } from "../session";
 import { constantTimeEqual, nowSeconds, randomToken, sha256Base64url } from "../util";
 import {
   ACCESS_TOKEN_TTL_SECONDS,
@@ -132,21 +133,27 @@ oidc.get("/authorize", async (c) => {
   const session = await getSession(c);
   const sessionAge = session ? nowSeconds() - session.iat : Infinity;
   const needsLogin =
-    !session || prompt === "login" || (max_age !== null && sessionAge > parseInt(max_age, 10));
+    !session ||
+    prompt === "login" ||
+    (max_age !== null && sessionAge > Number.parseInt(max_age, 10));
 
   if (needsLogin) {
     await setTxCookie(c, PENDING_AUTH_COOKIE, pending, 600);
     return c.redirect("/login?next=/authorize/continue");
   }
 
-  return await issueCodeAndRedirect(c, pending, session!.sub, session!.iat);
+  return await issueCodeAndRedirect(c, pending, session.sub, session.iat);
 });
 
 oidc.get("/authorize/continue", async (c) => {
   const session = await getSession(c);
-  if (!session) return c.redirect("/login");
+  if (!session) {
+    return c.redirect("/login");
+  }
   const pending = await readTxCookie<PendingAuth>(c, PENDING_AUTH_COOKIE);
-  if (!pending) return c.text("No pending authorization", 400);
+  if (!pending) {
+    return c.text("No pending authorization", 400);
+  }
   clearTxCookie(c, PENDING_AUTH_COOKIE);
   return await issueCodeAndRedirect(c, pending, session.sub, session.iat);
 });
@@ -182,7 +189,9 @@ async function issueCodeAndRedirect(
   const url = new URL(pending.redirect_uri);
   url.searchParams.set("code", code);
   url.searchParams.set("iss", ISSUER);
-  if (pending.state) url.searchParams.set("state", pending.state);
+  if (pending.state) {
+    url.searchParams.set("state", pending.state);
+  }
   return c.redirect(url.toString());
 }
 
@@ -195,9 +204,13 @@ function errorRedirect(
 ): Response {
   const url = new URL(redirect_uri);
   url.searchParams.set("error", error);
-  if (description) url.searchParams.set("error_description", description);
+  if (description) {
+    url.searchParams.set("error_description", description);
+  }
   url.searchParams.set("iss", ISSUER);
-  if (state) url.searchParams.set("state", state);
+  if (state) {
+    url.searchParams.set("state", state);
+  }
   return Response.redirect(url.toString(), 302);
 }
 
@@ -303,14 +316,20 @@ async function authenticateClient(
     client_secret = stringValue(body.client_secret) || undefined;
   }
 
-  if (!client_id) return { ok: false, error: "missing client_id" };
+  if (!client_id) {
+    return { ok: false, error: "missing client_id" };
+  }
   const client = await getClient(c.env.DB, client_id);
-  if (!client) return { ok: false, error: "unknown client" };
+  if (!client) {
+    return { ok: false, error: "unknown client" };
+  }
 
   if (client.token_endpoint_auth_method === "none") {
     return { ok: true, client };
   }
-  if (!client_secret) return { ok: false, error: "missing client_secret" };
+  if (!client_secret) {
+    return { ok: false, error: "missing client_secret" };
+  }
   const provided = await hashSecret(client_secret);
   if (!client.client_secret_hash || !constantTimeEqual(provided, client.client_secret_hash)) {
     return { ok: false, error: "invalid client_secret" };
@@ -340,28 +359,21 @@ async function issueTokens(
     ACCESS_TOKEN_TTL_SECONDS,
   );
 
-  const id_token_payload: Record<string, unknown> = {
+  const id_token_payload: IdTokenPayload = {
     iss: ISSUER,
     sub: args.sub,
     aud: args.client.client_id,
     auth_time: args.auth_time,
   };
-  if (args.nonce) id_token_payload.nonce = args.nonce;
-  for (const [k, v] of Object.entries(claimsForScope(c.env, args.scope, args.client))) {
-    id_token_payload[k] = v;
+  if (args.nonce) {
+    id_token_payload.nonce = args.nonce;
   }
+  Object.assign(id_token_payload, claimsForScope(c.env, args.scope, args.client));
   const id_token = await signJwt(c.env, id_token_payload, ID_TOKEN_TTL_SECONDS);
 
-  const response: Record<string, unknown> = {
-    access_token,
-    token_type: "Bearer",
-    expires_in: ACCESS_TOKEN_TTL_SECONDS,
-    id_token,
-    scope: args.scope,
-  };
-
+  let refresh_token: string | undefined;
   if (args.scope.split(" ").includes("offline_access")) {
-    const refresh_token = randomToken(48);
+    refresh_token = randomToken(48);
     await putRefreshToken(
       c.env.DB,
       refresh_token,
@@ -374,8 +386,17 @@ async function issueTokens(
       },
       REFRESH_TOKEN_TTL_SECONDS,
     );
-    response.refresh_token = refresh_token;
   }
+
+  // `refresh_token` is left out of the JSON when there isn't one.
+  const response = {
+    access_token,
+    token_type: "Bearer",
+    expires_in: ACCESS_TOKEN_TTL_SECONDS,
+    id_token,
+    scope: args.scope,
+    refresh_token,
+  };
 
   return new Response(JSON.stringify(response), {
     headers: {
@@ -386,32 +407,51 @@ async function issueTokens(
   });
 }
 
-function claimsForScope(
-  env: Cloudflare.Env,
-  scope: string,
-  client: Client,
-): Record<string, unknown> {
+// The claims about the user that the requested scopes grant.
+type Claims = {
+  name?: string;
+  given_name?: string;
+  middle_name?: string;
+  family_name?: string;
+  preferred_username?: string;
+  locale?: string;
+  zoneinfo?: string;
+  website?: string;
+  email?: string;
+  email_verified?: boolean;
+  groups?: Array<string>;
+};
+
+type IdTokenPayload = Claims & {
+  iss: string;
+  sub: string;
+  aud: string;
+  auth_time: number;
+  nonce?: string;
+};
+
+function claimsForScope(env: Cloudflare.Env, scope: string, client: Client): Claims {
   const scopes = new Set(scope.split(" "));
-  const out: Record<string, unknown> = {};
+  const claims: Claims = {};
   if (scopes.has("profile")) {
-    out.name = USER_DISPLAY_NAME;
-    out.given_name = USER_GIVEN_NAME;
-    out.middle_name = USER_MIDDLE_NAME;
-    out.family_name = USER_FAMILY_NAME;
-    out.preferred_username = USER_NAME;
-    out.locale = USER_LOCALE;
-    out.zoneinfo = USER_ZONEINFO;
-    out.website = USER_WEBSITE;
+    claims.name = USER_DISPLAY_NAME;
+    claims.given_name = USER_GIVEN_NAME;
+    claims.middle_name = USER_MIDDLE_NAME;
+    claims.family_name = USER_FAMILY_NAME;
+    claims.preferred_username = USER_NAME;
+    claims.locale = USER_LOCALE;
+    claims.zoneinfo = USER_ZONEINFO;
+    claims.website = USER_WEBSITE;
   }
   if (scopes.has("email")) {
     // Older clients have no email of their own and get the default one.
-    out.email = client.email ?? env.USER_EMAIL;
-    out.email_verified = true;
+    claims.email = client.email ?? env.USER_EMAIL;
+    claims.email_verified = true;
   }
   if (scopes.has("groups")) {
-    out.groups = USER_GROUPS;
+    claims.groups = USER_GROUPS;
   }
-  return out;
+  return claims;
 }
 
 oidc.get("/userinfo", (c) => userinfo(c));
@@ -423,14 +463,14 @@ async function userinfo(c: Ctx): Promise<Response> {
     return invalidToken("missing bearer token");
   }
   const token = auth.slice(7);
-  let payload: Record<string, unknown>;
+  let payload: JWTPayload;
   try {
     const { jwtVerify } = await import("jose");
     const key = await loadSigningKey(c.env);
     const { payload: p } = await jwtVerify(token, key.publicKey, {
       issuer: ISSUER,
     });
-    payload = p as Record<string, unknown>;
+    payload = p;
   } catch {
     return invalidToken("token verification failed");
   }
@@ -466,7 +506,7 @@ function invalidToken(description: string): Response {
 oidc.on(["GET", "POST"], "/logout", async (c) => {
   const params =
     c.req.method === "POST"
-      ? new URLSearchParams((await c.req.parseBody()) as Record<string, string>)
+      ? new URLSearchParams(await c.req.parseBody<Record<string, string>>())
       : new URL(c.req.url).searchParams;
 
   const hint = await checkIdTokenHint(c.env, params.get("id_token_hint"));
@@ -503,7 +543,9 @@ oidc.on(["GET", "POST"], "/logout", async (c) => {
     if (client?.post_logout_redirect_uris.includes(redirectUri)) {
       const url = new URL(redirectUri);
       const state = params.get("state");
-      if (state) url.searchParams.set("state", state);
+      if (state) {
+        url.searchParams.set("state", state);
+      }
       return c.redirect(url.toString(), 303);
     }
   }
@@ -516,18 +558,27 @@ async function checkIdTokenHint(
   env: Cloudflare.Env,
   token: string | null,
 ): Promise<{ sub: string; aud: string } | "invalid" | null> {
-  if (!token) return null;
+  if (!token) {
+    return null;
+  }
   const { jwtVerify, errors } = await import("jose");
+  const JWTExpiredError = errors.JWTExpired;
   const key = await loadSigningKey(env);
-  let claims: Record<string, unknown>;
+  let claims: JWTPayload;
   try {
     ({ payload: claims } = await jwtVerify(token, key.publicKey, { issuer: ISSUER }));
-  } catch (e) {
-    if (!(e instanceof errors.JWTExpired)) return "invalid";
-    claims = e.payload;
+  } catch (error) {
+    if (!(error instanceof JWTExpiredError)) {
+      return "invalid";
+    }
+    claims = error.payload;
   }
-  if (claims.iss !== ISSUER) return "invalid";
+  if (claims.iss !== ISSUER) {
+    return "invalid";
+  }
   const aud = Array.isArray(claims.aud) ? claims.aud[0] : claims.aud;
-  if (typeof claims.sub !== "string" || typeof aud !== "string") return "invalid";
+  if (typeof claims.sub !== "string" || typeof aud !== "string") {
+    return "invalid";
+  }
   return { sub: claims.sub, aud };
 }

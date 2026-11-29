@@ -16,12 +16,14 @@ export const people: Module = {
     const groupById = new Map(groups.map((g) => [g.id, g]));
     const lastSeen = (id: string, updated: string) => {
       const latest = store.entriesFor([id], { limit: 1 });
-      return [
-        updated,
-        ...[...latest.facts, ...latest.timeline].map((e) => e.created_at),
-      ]
-        .sort()
-        .at(-1)!;
+      return (
+        [
+          updated,
+          ...[...latest.facts, ...latest.timeline].map((e) => e.created_at),
+        ]
+          .sort()
+          .at(-1) ?? updated
+      );
     };
     const roster = activePeople(store)
       .map((p) => ({ p, seen: lastSeen(p.id, p.updated_at) }))
@@ -39,9 +41,7 @@ export const people: Module = {
             ...(household?.links.member_of ?? []).map((id) =>
               groupById.get(id),
             ),
-          ]
-            .filter((g) => g?.props.kind === "circle")
-            .map((g) => g!.title),
+          ].flatMap((g) => (g?.props.kind === "circle" ? [g.title] : [])),
         );
         return {
           id: p.id,

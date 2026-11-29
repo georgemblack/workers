@@ -40,12 +40,14 @@ auth.post("/api/auth/login/options", async (c) => {
 });
 
 auth.post("/api/auth/login/verify", async (c) => {
-  const body = (await c.req.json()) as {
+  const body = await c.req.json<{
     challengeId: string;
     response: Parameters<typeof finishAuthentication>[2];
-  };
+  }>();
   const result = await finishAuthentication(c.env, body.challengeId, body.response);
-  if (!result.ok) return c.json({ error: result.error }, 400);
+  if (!result.ok) {
+    return c.json({ error: result.error }, 400);
+  }
   await createSession(c, result.sub);
   await logEvent(c, {
     event: "sign_in",
@@ -69,7 +71,9 @@ auth.post("/api/auth/register/options", async (c) => {
   const credentialCount = await countCredentials(c.env.DB);
 
   if (credentialCount > 0) {
-    if (!session) return c.json({ error: "unauthorized" }, 401);
+    if (!session) {
+      return c.json({ error: "unauthorized" }, 401);
+    }
   } else {
     const provided = c.req.header("x-bootstrap-secret") ?? "";
     if (!c.env.BOOTSTRAP_SECRET || !constantTimeEqual(provided, c.env.BOOTSTRAP_SECRET)) {
@@ -82,11 +86,11 @@ auth.post("/api/auth/register/options", async (c) => {
 });
 
 auth.post("/api/auth/register/verify", async (c) => {
-  const body = (await c.req.json()) as {
+  const body = await c.req.json<{
     challengeId: string;
     label?: string;
     response: Parameters<typeof finishRegistration>[2];
-  };
+  }>();
 
   const session = await getSession(c);
   const credentialCount = await countCredentials(c.env.DB);
@@ -106,7 +110,9 @@ auth.post("/api/auth/register/verify", async (c) => {
     body.response,
     body.label ?? null,
   );
-  if (!result.ok) return c.json({ error: result.error }, 400);
+  if (!result.ok) {
+    return c.json({ error: result.error }, 400);
+  }
   await logEvent(c, {
     event: "passkey_added",
     details: { passkey: body.label ?? null, credential_id: result.credentialId },
@@ -120,7 +126,9 @@ auth.post("/api/auth/register/verify", async (c) => {
 
 auth.get("/api/credentials", async (c) => {
   const session = await getSession(c);
-  if (!session) return c.json({ error: "unauthorized" }, 401);
+  if (!session) {
+    return c.json({ error: "unauthorized" }, 401);
+  }
   const creds = await listCredentials(c.env.DB);
   return c.json({
     credentials: creds.map((c) => ({
@@ -137,13 +145,17 @@ auth.get("/api/credentials", async (c) => {
 
 auth.delete("/api/credentials/:id", async (c) => {
   const session = await getSession(c);
-  if (!session) return c.json({ error: "unauthorized" }, 401);
+  if (!session) {
+    return c.json({ error: "unauthorized" }, 401);
+  }
   const id = c.req.param("id");
   if ((await countCredentials(c.env.DB)) <= 1) {
     return c.json({ error: "cannot_delete_last_credential" }, 400);
   }
   const credential = await getCredential(c.env.DB, id);
-  if (!credential) return c.json({ ok: true });
+  if (!credential) {
+    return c.json({ ok: true });
+  }
   await deleteCredential(c.env.DB, id);
   await logEvent(c, {
     event: "passkey_deleted",

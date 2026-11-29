@@ -3,4 +3,8 @@ import { App } from "./components/App";
 import { ImportPage } from "./components/ImportPage";
 
 const page = location.pathname === "/admin/import" ? <ImportPage /> : <App />;
-render(page, document.getElementById("app")!);
+const root = document.getElementById("app");
+if (!root) {
+  throw new Error("The page has no #app element");
+}
+render(page, root);

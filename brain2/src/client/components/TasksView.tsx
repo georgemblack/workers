@@ -8,8 +8,9 @@ export function TasksView({
   view: View;
   onPick: (row: RowData) => void;
 }) {
-  if (!view.priorities.length && !view.areas.length)
+  if (!view.priorities.length && !view.areas.length) {
     return <p class="empty">Nothing on your list.</p>;
+  }
   return (
     <>
       {view.priorities.length > 0 && (

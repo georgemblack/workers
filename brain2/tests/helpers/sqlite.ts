@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
-import { Store, type SQL } from "../../src/store";
+import { Store } from "../../src/store";
+import type { SQL } from "../../src/store";
 import { registry } from "../../src/modules";
 import type { TypeRegistry } from "../../src/modules/types";
 
@@ -8,7 +9,7 @@ export function openStore(reg: TypeRegistry = registry) {
   const db = new DatabaseSync(":memory:");
   const sql: SQL = {
     exec(query, ...bindings) {
-      let rows: any[] = [];
+      let rows: Array<any> = [];
       for (const statement of query.split(";").filter((p) => p.trim())) {
         const prepared = db.prepare(statement);
         rows = prepared.columns().length
@@ -44,7 +45,7 @@ export function writer(store: Store) {
     type: string,
     title: string,
     props: Record<string, unknown> = {},
-    links: Record<string, string[]> = {},
+    links: Record<string, Array<string>> = {},
   ) =>
     store.saveNode({
       intent: "create",
@@ -58,7 +59,7 @@ export function writer(store: Store) {
   const update = (
     id: string,
     patch: Record<string, unknown>,
-    links?: Record<string, string[]>,
+    links?: Record<string, Array<string>>,
   ) => {
     const node = store.getNode(id)!;
     return store.saveNode({
@@ -73,7 +74,7 @@ export function writer(store: Store) {
     });
   };
   const entry = (
-    nodeIds: string[],
+    nodeIds: Array<string>,
     text: string,
     occurredOn: string | null = null,
   ) =>

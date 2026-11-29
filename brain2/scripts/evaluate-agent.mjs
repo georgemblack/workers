@@ -28,9 +28,13 @@ const platform = await getPlatformProxy({
 const scenarios = [];
 for (const file of (await readdir("tests/eval"))
   .filter((f) => f.endsWith(".mjs"))
-  .sort())
-  for (const scenario of (await import(`../tests/eval/${file}`)).scenarios)
-    if (scenario.name.includes(filter)) scenarios.push(scenario);
+  .sort()) {
+  for (const scenario of (await import(`../tests/eval/${file}`)).scenarios) {
+    if (scenario.name.includes(filter)) {
+      scenarios.push(scenario);
+    }
+  }
+}
 
 const results = [];
 try {
@@ -69,25 +73,31 @@ try {
               .slice(0, 1)
               .map((node) => node.id)
           : [];
-        if (ref && !refs.length)
+        if (ref && !refs.length) {
           throw new Error(`No record titled like "${ref}"`);
+        }
         const response = await app.request("/api/messages", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ id, text, source: "api", refs }),
         });
-        if (response.status !== 202)
+        if (response.status !== 202) {
           throw new Error(`Message rejected: ${response.status}`);
+        }
         const result = await app.wait(id);
         // Replies come back as HTML; checks read them as plain text.
         replies.push({
           id,
           text,
-          reply: result.reply_html.replace(/<[^>]+>/g, ""),
+          reply: result.reply_html.replaceAll(/<[^>]+>/g, ""),
         });
       };
-      for (const text of scenario.setup ?? []) await say(text);
-      for (const text of scenario.messages) await say(text);
+      for (const text of scenario.setup ?? []) {
+        await say(text);
+      }
+      for (const text of scenario.messages) {
+        await say(text);
+      }
       const state = {
         nodes: (await rows("SELECT * FROM nodes")).map((node) => ({
           ...node,
@@ -121,4 +131,6 @@ try {
   );
   await platform.dispose();
 }
-if (results.some((r) => r.problems.length)) process.exitCode = 1;
+if (results.some((r) => r.problems.length)) {
+  process.exitCode = 1;
+}

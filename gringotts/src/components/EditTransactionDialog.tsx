@@ -6,7 +6,8 @@ import Autosuggest from "@/components/Autosuggest";
 import CategoryField from "@/components/CategoryField";
 import TagField from "@/components/TagField";
 import { getMerchants, updateTransaction } from "@/data/db";
-import { Account, Category, Tag, Transaction } from "@/lib/Types";
+import type { Account, Category, Tag, Transaction } from "@/lib/Types";
+import { toCategory, toTag } from "@/lib/Types";
 
 function EditTransactionDialog({
   transaction,
@@ -16,22 +17,22 @@ function EditTransactionDialog({
   onSave: (tx: Transaction) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [merchants, setMerchants] = useState<string[]>([]);
+  const [merchants, setMerchants] = useState<Array<string>>([]);
 
   const [day, setDay] = useState<number>(transaction.day);
   const [month, setMonth] = useState<number>(transaction.month);
   const [year, setYear] = useState<number>(transaction.year);
   const [amount, setAmount] = useState<string>(String(transaction.amount));
   const [merchant, setMerchant] = useState<string>(transaction.merchant ?? "");
-  const [category, setCategory] = useState<Category | null>(
-    (transaction.category as Category) ?? null,
-  );
+  const [category, setCategory] = useState<Category | null>(toCategory(transaction.category));
   const [account, setAccount] = useState<Account>(transaction.account);
   const [notes, setNotes] = useState<string>(transaction.notes ?? "");
-  const [tag, setTag] = useState<Tag | null>((transaction.tags?.[0] as Tag) ?? null);
+  const [tag, setTag] = useState<Tag | null>(toTag(transaction.tags?.[0]));
 
   useEffect(() => {
-    if (open) void getMerchants().then(setMerchants);
+    if (open) {
+      void getMerchants().then(setMerchants);
+    }
   }, [open]);
 
   const reset = () => {
@@ -40,10 +41,10 @@ function EditTransactionDialog({
     setYear(transaction.year);
     setAmount(String(transaction.amount));
     setMerchant(transaction.merchant ?? "");
-    setCategory((transaction.category as Category) ?? null);
+    setCategory(toCategory(transaction.category));
     setAccount(transaction.account);
     setNotes(transaction.notes ?? "");
-    setTag((transaction.tags?.[0] as Tag) ?? null);
+    setTag(toTag(transaction.tags?.[0]));
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -72,7 +73,9 @@ function EditTransactionDialog({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) reset();
+        if (!next) {
+          reset();
+        }
       }}
     >
       <Dialog.Trigger
@@ -84,7 +87,7 @@ function EditTransactionDialog({
       />
       <Dialog size="lg" className="p-6">
         <Dialog.Title>Edit Transaction</Dialog.Title>
-        <form className="mt-4" onSubmit={handleSubmit}>
+        <form className="mt-4" onSubmit={(event) => void handleSubmit(event)}>
           <div className="flex gap-2">
             <Input
               className="w-20"

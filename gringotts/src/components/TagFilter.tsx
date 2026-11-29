@@ -10,7 +10,14 @@ function TagFilter({
   onSelect: (tag: Tag | "Any") => void;
 }) {
   return (
-    <Select value={value as string} onValueChange={(v) => onSelect(v as Tag | "Any")}>
+    <Select<Tag | "Any">
+      value={value}
+      onValueChange={(v) => {
+        if (v !== null) {
+          onSelect(v);
+        }
+      }}
+    >
       <Select.Option value="Any">Any</Select.Option>
       {Object.values(Tag).map((tag) => (
         <Select.Option key={tag} value={tag}>

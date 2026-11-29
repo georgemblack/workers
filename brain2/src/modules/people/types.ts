@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { NodeType } from "../types";
+import { stringListProp, stringProp } from "../props";
 
 export const person: NodeType = {
   props: z.object({
@@ -23,17 +24,18 @@ export const person: NodeType = {
   describe:
     "Someone in the user's life. title is their name; aliases holds nicknames and other spellings; how_i_know is one line; body is a short summary. Details go in entries (add_entry): undated for standing facts, dated for things that happened or were said.",
   searchText: (node) =>
-    [...((node.props.aliases as string[]) ?? []), node.props.how_i_know]
+    [...(stringListProp(node, "aliases") ?? []), node.props.how_i_know]
       .filter(Boolean)
       .join("\n"),
   validate(node) {
-    const birthday = node.props.birthday as string | null;
+    const birthday = stringProp(node, "birthday");
     if (birthday) {
       const [month, day] = birthday.slice(-5).split("-").map(Number);
-      if (month < 1 || month > 12 || day < 1 || day > 31)
+      if (month < 1 || month > 12 || day < 1 || day > 31) {
         throw new Error(
           "birthday must be a real month (01-12) and day (01-31)",
         );
+      }
     }
   },
 };
@@ -47,11 +49,14 @@ export const group: NodeType = {
     "A household (a family seen together, e.g. 'The Millers') or a circle (how the user knows a set of people, e.g. Neighbors, Church, Work). People and households are members of circles.",
   validate(node, store) {
     const parents = node.links.member_of ?? [];
-    if (node.props.kind === "circle" && parents.length)
+    if (node.props.kind === "circle" && parents.length) {
       throw new Error("A circle cannot be a member of another group");
-    for (const id of parents)
-      if (store.getNode(id)?.props.kind !== "circle")
+    }
+    for (const id of parents) {
+      if (store.getNode(id)?.props.kind !== "circle") {
         throw new Error("A household can only be a member of circles");
+      }
+    }
   },
 };
 
@@ -65,7 +70,8 @@ export const followup: NodeType = {
   describe:
     "Something unresolved in someone's life to ask about next time, phrased as what to ask. Not a to-do for the user.",
   validate(node) {
-    if (!node.links.about?.length)
+    if (!node.links.about?.length) {
       throw new Error("A follow-up must be about someone (links.about)");
+    }
   },
 };

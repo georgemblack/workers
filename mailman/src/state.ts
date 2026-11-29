@@ -16,13 +16,18 @@ const openKey = (token: string) => `open:${token}`;
 const CONFIG_KEY = "cache:config";
 
 // Returns the IDs from the list that were already processed on an earlier run.
-export async function getSeen(env: CloudflareBindings, emailIds: string[]): Promise<Set<string>> {
+export async function getSeen(
+  env: CloudflareBindings,
+  emailIds: Array<string>,
+): Promise<Set<string>> {
   const seen = new Set<string>();
   for (let i = 0; i < emailIds.length; i += BULK_GET_LIMIT) {
     const batch = emailIds.slice(i, i + BULK_GET_LIMIT);
     const values = await env.STATE.get(batch.map(seenKey), "text");
     for (const id of batch) {
-      if (values.get(seenKey(id)) !== null) seen.add(id);
+      if (values.get(seenKey(id)) !== null) {
+        seen.add(id);
+      }
     }
   }
   return seen;

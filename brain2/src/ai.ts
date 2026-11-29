@@ -4,7 +4,9 @@
  * those shapes at the binding boundary, keeping the provider code untouched.
  */
 export function rawResponse(value: unknown): Response {
-  if (value instanceof Response) return value;
+  if (value instanceof Response) {
+    return value;
+  }
   // Miniflare's remote binding returns its own Response class in Node.
   // Preserve its stream and status instead of serializing it as an empty JSON object.
   if (
@@ -31,7 +33,9 @@ export function rawResponse(value: unknown): Response {
       headers: { "Content-Type": "text/event-stream" },
     });
   }
-  if (value && typeof value === "object") return Response.json(value);
+  if (value && typeof value === "object") {
+    return Response.json(value);
+  }
   throw new Error("Workers AI returned no response");
 }
 export function compatibleAI(
@@ -40,8 +44,8 @@ export function compatibleAI(
 ): Ai {
   return new Proxy(binding, {
     get(target, key) {
-      if (key === "run")
-        return async (...args: unknown[]) => {
+      if (key === "run") {
+        return async (...args: Array<unknown>) => {
           if (Object.keys(requiredHeaders).length) {
             const options = args[2] as
               { extraHeaders?: Record<string, string> } | undefined;
@@ -55,6 +59,7 @@ export function compatibleAI(
             { returnRawResponse?: boolean } | undefined;
           return options?.returnRawResponse ? rawResponse(value) : value;
         };
+      }
       const value = Reflect.get(target, key, target);
       return typeof value === "function" ? value.bind(target) : value;
     },

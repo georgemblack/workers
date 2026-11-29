@@ -6,7 +6,7 @@ export const areaInput = z.object({
   title: z.string().trim().min(1).max(80),
 });
 export type Area = z.infer<typeof areaInput>;
-export const defaultAreas: Area[] = [
+export const defaultAreas: Array<Area> = [
   { id: "baby", title: "Preparing for baby" },
   { id: "home", title: "Home" },
   { id: "kia", title: "Kia Carnival" },
@@ -36,24 +36,27 @@ export type SavedPlan = {
 export const active = (item: Item) =>
   !["done", "dropped"].includes(item.status);
 /** Active items with no active parent; everything else nests beneath one. */
-export function topLevel(items: Item[]) {
-  const open = new Set(items.filter(active).map((i) => i.id));
+export function topLevel(items: Array<Item>) {
+  const open = new Set(items.flatMap((i) => (active(i) ? [i.id] : [])));
   return items.filter(
     (i) => open.has(i.id) && !(i.parent_id && open.has(i.parent_id)),
   );
 }
-export function validatePlan(input: unknown, items: Item[]) {
+export function validatePlan(input: unknown, items: Array<Item>) {
   const plan = planInput.parse(input);
   const roots = new Set(topLevel(items).map((i) => i.id));
-  const open = new Set(items.filter(active).map((i) => i.id));
+  const open = new Set(items.flatMap((i) => (active(i) ? [i.id] : [])));
   const assigned = new Set<string>();
   const areas = new Set<string>();
   for (const group of plan.groups) {
-    if (areas.has(group.area_id)) throw new Error("Duplicate dashboard area");
+    if (areas.has(group.area_id)) {
+      throw new Error("Duplicate dashboard area");
+    }
     areas.add(group.area_id);
     for (const id of group.item_ids) {
-      if (!open.has(id) || assigned.has(id))
+      if (!open.has(id) || assigned.has(id)) {
         throw new Error("Invalid or duplicate dashboard item");
+      }
       assigned.add(id);
     }
     // Sub-items always display under their parent, so a stray one is ignored.
@@ -62,8 +65,8 @@ export function validatePlan(input: unknown, items: Item[]) {
   return plan;
 }
 export function organizerInput(
-  items: Item[],
-  areas: Area[],
+  items: Array<Item>,
+  areas: Array<Area>,
   previous?: DashboardPlan,
 ) {
   const open = items.filter(active);
@@ -74,7 +77,7 @@ export function organizerInput(
       title: i.title,
       notes: i.notes,
       area_id: i.area_id,
-      sub_items: open.filter((c) => c.parent_id === i.id).map((c) => c.title),
+      sub_items: open.flatMap((c) => (c.parent_id === i.id ? [c.title] : [])),
     })),
     previous_plan: previous,
   };
@@ -88,11 +91,15 @@ function localDate(now: Date, timezone: string) {
   }).format(now);
 }
 const daysBetween = (from: string, to: string) =>
-  Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+  Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 /** A short, readable timing line such as "By Nov 30" or "Mid-November". */
 export function subtitle(item: Item, today: string) {
-  if (item.target) return item.target;
-  if (!item.due_date) return "";
+  if (item.target) {
+    return item.target;
+  }
+  if (!item.due_date) {
+    return "";
+  }
   const days = daysBetween(today, item.due_date);
   const date = new Date(item.due_date + "T12:00:00Z").toLocaleDateString(
     "en-US",
@@ -105,22 +112,29 @@ export function subtitle(item: Item, today: string) {
         item.due_date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
     },
   );
-  if (item.status === "waiting")
+  if (item.status === "waiting") {
     return days <= 0 ? "Follow up now" : `Follow up ${date}`;
-  if (days < 0) return `Overdue since ${date}`;
-  if (days === 0) return "Today";
-  if (days === 1) return "Tomorrow";
+  }
+  if (days < 0) {
+    return `Overdue since ${date}`;
+  }
+  if (days === 0) {
+    return "Today";
+  }
+  if (days === 1) {
+    return "Tomorrow";
+  }
   return `By ${date}`;
 }
 export type DashboardItem = {
   id: string;
   title: string;
   subtitle: string;
-  children: DashboardItem[];
+  children: Array<DashboardItem>;
 };
 export function buildDashboard(
-  items: Item[],
-  areas: Area[],
+  items: Array<Item>,
+  areas: Array<Area>,
   saved: SavedPlan | null,
   timezone: string,
   now = new Date(),
@@ -134,13 +148,15 @@ export function buildDashboard(
     (a.due_date || "9999").localeCompare(b.due_date || "9999") ||
     rank[a.priority] - rank[b.priority] ||
     a.title.localeCompare(b.title);
-  const childrenOf = new Map<string, Item[]>();
-  for (const item of open)
-    if (item.parent_id)
+  const childrenOf = new Map<string, Array<Item>>();
+  for (const item of open) {
+    if (item.parent_id) {
       childrenOf.set(item.parent_id, [
         ...(childrenOf.get(item.parent_id) ?? []),
         item,
       ]);
+    }
+  }
   const tree = (item: Item, seen = new Set<string>()): DashboardItem => {
     seen.add(item.id);
     return {
@@ -167,8 +183,11 @@ export function buildDashboard(
 
   const areaMap = new Map(areas.map((a) => [a.id, a]));
   const membership = new Map<string, string>();
-  for (const group of saved?.plan.groups ?? [])
-    for (const id of group.item_ids) membership.set(id, group.area_id);
+  for (const group of saved?.plan.groups ?? []) {
+    for (const id of group.item_ids) {
+      membership.set(id, group.area_id);
+    }
+  }
   const areaFor = (item: Item) =>
     [item.area_id, membership.get(item.id)].find(
       (id): id is string => !!id && areaMap.has(id),
@@ -183,7 +202,9 @@ export function buildDashboard(
   ];
   const groups = order.flatMap((id) => {
     const members = roots.filter((i) => areaFor(i) === id).sort(compare);
-    if (!members.length) return [];
+    if (!members.length) {
+      return [];
+    }
     return [
       {
         id,

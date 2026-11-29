@@ -103,7 +103,9 @@ try {
     },
     { reasoning: "low", maxTokens: 5000 },
   );
-  if (result.stopReason === "error") throw new Error(result.errorMessage);
+  if (result.stopReason === "error") {
+    throw new Error(result.errorMessage);
+  }
   const text = result.content
     .filter((p) => p.type === "text")
     .map((p) => p.text)
@@ -116,16 +118,19 @@ try {
     raw.groups.some((g) =>
       g.item_ids.some((id) => ["trash", "pajamas"].includes(id)),
     )
-  )
+  ) {
     throw new Error("Organizer grouped a sub-item");
+  }
   const plan = validatePlan(raw, items);
-  const all = plan.groups.flatMap((g) => g.item_ids);
-  const roots = items.filter((i) => !i.parent_id).map((i) => i.id);
-  if (roots.some((id) => !all.includes(id)))
+  const all = new Set(plan.groups.flatMap((g) => g.item_ids));
+  const roots = items.flatMap((i) => (i.parent_id ? [] : [i.id]));
+  if (roots.some((id) => !all.has(id))) {
     throw new Error("Organizer omitted a top-level item");
+  }
   const areaOf = (id) => plan.groups.find((g) => g.item_ids.includes(id));
-  if (areaOf("dog")?.area_id !== "picasso")
+  if (areaOf("dog")?.area_id !== "picasso") {
     throw new Error("Organizer misfiled pet boarding");
+  }
   console.log(JSON.stringify(plan, null, 2));
 } finally {
   await platform.dispose();

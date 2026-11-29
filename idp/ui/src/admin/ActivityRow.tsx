@@ -106,24 +106,46 @@ function summary(entry: ActivityEvent): string {
 }
 
 // The details that only some kinds of events have, as label and value pairs.
-function details(entry: ActivityEvent): [string, ReactNode][] {
+function details(entry: ActivityEvent): Array<[string, ReactNode]> {
   switch (entry.event) {
     case "sign_in":
     case "passkey_added":
     case "passkey_deleted":
       return [
         ["Passkey", passkeyName(entry.details.passkey)],
-        ["Passkey ID", <Text variant="mono">{entry.details.credential_id}</Text>],
+        [
+          "Passkey ID",
+          <Text key="passkey-id" variant="mono">
+            {entry.details.credential_id}
+          </Text>,
+        ],
       ];
     case "app_sign_in":
       return [
         ["App", entry.details.client_name ?? "Deleted client"],
-        ["Client ID", <Text variant="mono">{entry.details.client_id}</Text>],
-        ["Scopes", <Text variant="mono">{entry.details.scope}</Text>],
+        [
+          "Client ID",
+          <Text key="client-id" variant="mono">
+            {entry.details.client_id}
+          </Text>,
+        ],
+        [
+          "Scopes",
+          <Text key="scopes" variant="mono">
+            {entry.details.scope}
+          </Text>,
+        ],
       ];
     case "sign_out":
       return entry.details.client_id
-        ? [["From app", <Text variant="mono">{entry.details.client_id}</Text>]]
+        ? [
+            [
+              "From app",
+              <Text key="from-app" variant="mono">
+                {entry.details.client_id}
+              </Text>,
+            ],
+          ]
         : [];
     case "sign_out_everywhere":
       return [
@@ -138,7 +160,12 @@ function details(entry: ActivityEvent): [string, ReactNode][] {
     case "client_deleted":
       return [
         ["Client", entry.details.name],
-        ["Client ID", <Text variant="mono">{entry.details.client_id}</Text>],
+        [
+          "Client ID",
+          <Text key="client-id" variant="mono">
+            {entry.details.client_id}
+          </Text>,
+        ],
       ];
   }
 }
@@ -150,8 +177,12 @@ function place(entry: ActivityEntry): string | null {
 
 // e.g. "Rogers (AS812)": who runs the network the request came from.
 function network(entry: ActivityEntry): string | null {
-  if (entry.as_org && entry.asn) return `${entry.as_org} (AS${entry.asn})`;
-  if (entry.asn) return `AS${entry.asn}`;
+  if (entry.as_org && entry.asn) {
+    return `${entry.as_org} (AS${entry.asn})`;
+  }
+  if (entry.asn) {
+    return `AS${entry.asn}`;
+  }
   return entry.as_org;
 }
 

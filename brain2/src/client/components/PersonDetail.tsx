@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import type { LinkedNode, NodeDetail } from "../../shared/contracts";
-import { api } from "../api";
+import { api, errorMessage } from "../api";
 import type { Ref } from "../logic";
 
 const date = (value: string) =>
@@ -10,13 +10,19 @@ const date = (value: string) =>
     day: "numeric",
     year: "numeric",
   });
-const closedTask = ["done", "dropped"];
+const closedTask = new Set(["done", "dropped"]);
 
 /** How a related person stands to this one, read from the relation's direction. */
 function relation(link: LinkedNode, outgoing: boolean) {
-  if (link.rel === "spouse_of") return "Spouse";
-  if (link.rel === "sibling_of") return "Sibling";
-  if (link.rel === "child_of") return outgoing ? "Parent" : "Child";
+  if (link.rel === "spouse_of") {
+    return "Spouse";
+  }
+  if (link.rel === "sibling_of") {
+    return "Sibling";
+  }
+  if (link.rel === "child_of") {
+    return outgoing ? "Parent" : "Child";
+  }
   return null;
 }
 
@@ -56,12 +62,14 @@ export function PersonDetail({
     let live = true;
     api<NodeDetail>(`/api/nodes/${encodeURIComponent(id)}`)
       .then((d) => live && setDetail(d))
-      .catch((e) => onError(e.message));
+      .catch((error: unknown) => onError(errorMessage(error)));
     return () => {
       live = false;
     };
-  }, [id, rev]);
-  if (!detail || detail.node.id !== id) return <p class="empty">Loading…</p>;
+  }, [id, rev, onError]);
+  if (!detail || detail.node.id !== id) {
+    return <p class="empty">Loading…</p>;
+  }
 
   const { node } = detail;
   const family = [
@@ -74,16 +82,20 @@ export function PersonDetail({
     (l) => l.type === "followup" && l.status === "open",
   );
   const tasks = detail.backlinks.filter(
-    (l) => l.type === "task" && !closedTask.includes(l.status),
+    (l) => l.type === "task" && !closedTask.has(l.status),
   );
   const open = (l: LinkedNode) => (
-    <button class="pick" onClick={() => onOpen({ id: l.id, title: l.title })}>
+    <button
+      type="button"
+      class="pick"
+      onClick={() => onOpen({ id: l.id, title: l.title })}
+    >
       {l.title}
     </button>
   );
   return (
     <article class="detail">
-      <button class="back" onClick={onBack}>
+      <button type="button" class="back" onClick={onBack}>
         ← People
       </button>
       <h1>{node.title}</h1>
@@ -125,6 +137,7 @@ export function PersonDetail({
             {followups.map((f) => (
               <li class="item" key={f.id}>
                 <button
+                  type="button"
                   class="pick"
                   onClick={() => onPick({ id: f.id, title: f.title })}
                 >
@@ -149,7 +162,7 @@ export function PersonDetail({
           <ul class="items">
             {detail.timeline.map((e) => (
               <li class="item" key={e.id}>
-                <div class="meta">{date(e.occurred_on!)}</div>
+                <div class="meta">{date(e.occurred_on ?? "")}</div>
                 <div class="title">{e.text}</div>
               </li>
             ))}
@@ -162,6 +175,7 @@ export function PersonDetail({
             {tasks.map((t) => (
               <li class="item" key={t.id}>
                 <button
+                  type="button"
                   class="pick"
                   onClick={() => onPick({ id: t.id, title: t.title })}
                 >

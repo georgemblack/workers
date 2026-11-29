@@ -1,10 +1,12 @@
 import { Button, Empty, LayerCard, Loader, Select } from "@cloudflare/kumo";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import { ApiError, listActivity, type ActivityEntry, type ActivityEvent } from "../api";
+import { ApiError, errorMessage, listActivity } from "../api";
+import type { ActivityEntry, ActivityEvent } from "../api";
 import { ActivityRow, EVENT_NAMES } from "../admin/ActivityRow";
 import { AdminLayout } from "../admin/AdminLayout";
-import { SectionHeader, type Status } from "../admin/shared";
+import { SectionHeader } from "../admin/shared";
+import type { Status } from "../admin/shared";
 import { mount } from "../mount";
 
 type Filter = ActivityEvent["event"] | "all";
@@ -12,7 +14,7 @@ type Filter = ActivityEvent["event"] | "all";
 // The activity log: successful sign-ins and changes, newest first, 50 at a time.
 function Activity() {
   const [filter, setFilter] = useState<Filter>("all");
-  const [entries, setEntries] = useState<ActivityEntry[] | null>(null);
+  const [entries, setEntries] = useState<Array<ActivityEntry> | null>(null);
   // Where the next page starts, or null if there are no older entries.
   const [next, setNext] = useState<number | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -20,21 +22,32 @@ function Activity() {
 
   function fail(e: unknown) {
     // Signed out: go sign in, then come back here.
-    if (e instanceof ApiError && e.status === 401) location.replace("/login?next=/admin/activity");
-    else setStatus({ kind: "error", message: (e as Error).message });
+    if (e instanceof ApiError && e.status === 401) {
+      location.replace("/login?next=/admin/activity");
+    } else {
+      setStatus({ kind: "error", message: errorMessage(e) });
+    }
   }
 
   // Start again from the newest entries whenever the filter changes.
+  function changeFilter(value: Filter) {
+    if (value !== filter) {
+      setEntries(null);
+      setFilter(value);
+    }
+  }
+
   useEffect(() => {
     let current = true;
-    setEntries(null);
     listActivity({ event: filter === "all" ? null : filter, before: null })
       .then((page) => {
-        if (!current) return;
+        if (!current) {
+          return;
+        }
         setEntries(page.entries);
         setNext(page.next);
       })
-      .catch((e: unknown) => current && fail(e));
+      .catch((error: unknown) => current && fail(error));
     return () => {
       current = false;
     };
@@ -46,8 +59,8 @@ function Activity() {
       const page = await listActivity({ event: filter === "all" ? null : filter, before: next });
       setEntries((shown) => [...(shown ?? []), ...page.entries]);
       setNext(page.next);
-    } catch (e) {
-      fail(e);
+    } catch (error) {
+      fail(error);
     } finally {
       setLoadingMore(false);
     }
@@ -67,7 +80,7 @@ function Activity() {
               value={filter}
               // Changing the filter mid-load would mix two lists together.
               disabled={loadingMore}
-              onValueChange={(value) => setFilter((value as Filter | null) ?? "all")}
+              onValueChange={(value) => changeFilter(value ?? "all")}
               items={{ all: "All activity", ...EVENT_NAMES }}
             />
           }
@@ -101,7 +114,7 @@ function Activity() {
 
         {next !== null && (
           <div className="flex justify-center">
-            <Button size="sm" loading={loadingMore} onClick={loadMore}>
+            <Button size="sm" loading={loadingMore} onClick={() => void loadMore()}>
               Show older
             </Button>
           </div>

@@ -1,6 +1,7 @@
 import { Badge } from "@cloudflare/kumo";
 
-import { Tag, TagNames } from "@/lib/Types";
+import type { Tag } from "@/lib/Types";
+import { TagNames } from "@/lib/Types";
 
 function SelectableTag({
   value,

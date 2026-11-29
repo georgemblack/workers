@@ -1,13 +1,14 @@
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, expect, it } from "vitest";
-import { Store, type SQL } from "../src/store";
+import { Store } from "../src/store";
+import type { SQL } from "../src/store";
 import { registry } from "../src/modules";
 
 function openStore() {
   const db = new DatabaseSync(":memory:");
   const sql: SQL = {
     exec(query, ...bindings) {
-      let rows: any[] = [];
+      let rows: Array<any> = [];
       for (const statement of query.split(";").filter((p) => p.trim())) {
         const prepared = db.prepare(statement);
         rows = prepared.columns().length
@@ -47,7 +48,7 @@ function save(
   intent: "create" | "update",
   type: string,
   patch: Record<string, unknown>,
-  links?: Record<string, string[]>,
+  links?: Record<string, Array<string>>,
   id?: string,
 ) {
   const version = id ? store.getNode(id)!.version : 0;
@@ -64,7 +65,7 @@ function save(
 }
 const create = (
   title: string,
-  links: Record<string, string[]> = {},
+  links: Record<string, Array<string>> = {},
   props = {},
 ) => save("create", "task", { title, props }, links);
 
@@ -79,10 +80,11 @@ it("rejects a parent loop", () => {
 });
 
 it("rejects relative timing labels and accepts lasting ones", () => {
-  for (const label of ["This weekend", "Tonight", "next week", "Soon"])
+  for (const label of ["This weekend", "Tonight", "next week", "Soon"]) {
     expect(() =>
       create("Call the plumber", { in_area: [home] }, { due_label: label }),
     ).toThrow(/due_label must stay true/);
+  }
   const task = create(
     "Clean gutters",
     { in_area: [home] },

@@ -30,28 +30,34 @@ export async function guard(
     ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
   )) {
     const authorization = await requireAccess(ctx, env.ACCESS_AUD);
-    if (authorization instanceof Response) return authorization;
+    if (!("service" in authorization)) {
+      return authorization;
+    }
     service = authorization.service;
   }
   // Service tokens (Apple Shortcuts) can send messages and nothing else.
   if (
     service &&
     !(request.method === "POST" && url.pathname === "/api/messages")
-  )
+  ) {
     return Response.json(
       { error: "Service tokens may only capture messages" },
       { status: 403, headers: securityHeaders },
     );
+  }
   if (!["GET", "HEAD"].includes(request.method)) {
     if (
       request.headers.get("Origin") &&
       request.headers.get("Origin") !== url.origin
-    )
+    ) {
       return new Response("Forbidden origin", { status: 403 });
-    if (!request.headers.get("Content-Type")?.startsWith("application/json"))
+    }
+    if (!request.headers.get("Content-Type")?.startsWith("application/json")) {
       return Response.json({ error: "Use application/json" }, { status: 415 });
-    if (Number(request.headers.get("Content-Length") ?? 0) > maxBody(url))
+    }
+    if (Number(request.headers.get("Content-Length") ?? 0) > maxBody(url)) {
       return new Response("Message too large", { status: 413 });
+    }
   }
   return null;
 }

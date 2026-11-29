@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { NodeType } from "../types";
+import { stringProp } from "../props";
 
 export const taskStatuses = [
   "open",
@@ -34,23 +35,28 @@ export const task: NodeType = {
     let parentId: string | undefined = node.links.parent?.[0];
     const seen = new Set([node.id]);
     while (parentId) {
-      if (seen.has(parentId))
+      if (seen.has(parentId)) {
         throw new Error("A task cannot be inside its own sub-tasks");
+      }
       seen.add(parentId);
       parentId = store.getNode(parentId)?.links.parent?.[0];
     }
-    const label = node.props.due_label as string | null;
-    if (label && relative.test(label))
+    const label = stringProp(node, "due_label");
+    if (label && relative.test(label)) {
       throw new Error(
         "due_label must stay true as time passes; put relative timing in due_date instead",
       );
-    if (closedTaskStatuses.includes(node.status)) return;
+    }
+    if (closedTaskStatuses.includes(node.status)) {
+      return;
+    }
     const parent = node.links.parent?.[0]
       ? store.getNode(node.links.parent[0])
       : null;
     const topLevel = !parent || closedTaskStatuses.includes(parent.status);
-    if (topLevel && !node.links.in_area?.length)
+    if (topLevel && !node.links.in_area?.length) {
       throw new Error("Top-level tasks need an area (links.in_area)");
+    }
   },
 };
 

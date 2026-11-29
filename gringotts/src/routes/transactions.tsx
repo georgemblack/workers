@@ -9,17 +9,14 @@ import EditTransactionDialog from "@/components/EditTransactionDialog";
 import MonthFilter from "@/components/MonthFilter";
 import TagFilter from "@/components/TagFilter";
 import YearFilter from "@/components/YearFilter";
-import { TransactionFilter, deleteTransaction, getTransactions } from "@/data/db";
+import type { TransactionFilter } from "@/data/db";
+import { deleteTransaction, getTransactions } from "@/data/db";
+import type { Account, Category, Month, Tag, Transaction } from "@/lib/Types";
 import {
-  Account,
   AccountNames,
-  Category,
-  CategoryNames,
   Group,
-  Groups,
-  Month,
-  Tag,
-  Transaction,
+  getCategoryGroup,
+  getCategoryName,
   getMonthNumber as monthNumber,
 } from "@/lib/Types";
 
@@ -32,8 +29,8 @@ function TransactionsPage() {
   const [category, setCategory] = useState<Category | "Any">("Any");
   const [account, setAccount] = useState<Account | "Any">("Any");
   const [month, setMonth] = useState<Month | "Any">("Any");
-  const [year, setYear] = useState<number>(new Date().getFullYear());
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [year, setYear] = useState<number>(() => new Date().getFullYear());
+  const [transactions, setTransactions] = useState<Array<Transaction>>([]);
 
   useEffect(() => {
     const query: TransactionFilter = {
@@ -68,8 +65,12 @@ function TransactionsPage() {
   };
 
   const sorted = [...transactions].sort((a, b) => {
-    if (a.month !== b.month) return a.month - b.month;
-    if (a.day !== b.day) return a.day - b.day;
+    if (a.month !== b.month) {
+      return a.month - b.month;
+    }
+    if (a.day !== b.day) {
+      return a.day - b.day;
+    }
     return 0;
   });
 
@@ -102,14 +103,14 @@ function TransactionsPage() {
               <Table.Cell>
                 <span
                   className={
-                    Groups[transaction.category as Category] === Group.INCOME ? "bg-green-300" : ""
+                    getCategoryGroup(transaction.category) === Group.INCOME ? "bg-green-300" : ""
                   }
                 >
                   <Currency amount={transaction.amount} />
                 </span>
               </Table.Cell>
               <Table.Cell>{transaction.merchant}</Table.Cell>
-              <Table.Cell>{CategoryNames[transaction.category as Category]}</Table.Cell>
+              <Table.Cell>{getCategoryName(transaction.category)}</Table.Cell>
               <Table.Cell>{AccountNames[transaction.account]}</Table.Cell>
               <Table.Cell>
                 <div className="flex justify-end gap-2">
@@ -118,7 +119,9 @@ function TransactionsPage() {
                     variant="destructive"
                     size="xs"
                     onClick={() => {
-                      if (transaction.id) void handleDelete(transaction.id);
+                      if (transaction.id) {
+                        void handleDelete(transaction.id);
+                      }
                     }}
                   >
                     Delete

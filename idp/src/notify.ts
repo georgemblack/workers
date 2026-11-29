@@ -1,17 +1,21 @@
 import type { Context } from "hono";
 import { ISSUER } from "./constants";
-import { PENDING_AUTH_COOKIE, readTxCookie, type PendingAuth } from "./session";
+import { PENDING_AUTH_COOKIE, readTxCookie } from "./session";
+import type { PendingAuth } from "./session";
 import { getClient } from "./storage";
+import { requestLocation } from "./util";
 
 // Sends a push notification to my phone (via Brrr) when someone signs in.
 // It runs in the background after the response is sent, so a slow or failed
 // notification never holds up or breaks the sign-in. Failures are just logged.
 export function notifySignIn(c: Context<{ Bindings: Cloudflare.Env }>) {
   const url = c.env.BRRR_URL;
-  if (!url) return;
+  if (!url) {
+    return;
+  }
 
-  const cf = c.req.raw.cf as IncomingRequestCfProperties | undefined;
-  const place = [cf?.city, cf?.region, cf?.country].filter(Boolean).join(", ");
+  const { city, region, country } = requestLocation(c.req.raw);
+  const place = [city, region, country].filter(Boolean).join(", ");
 
   const send = async () => {
     try {
@@ -35,8 +39,8 @@ export function notifySignIn(c: Context<{ Bindings: Cloudflare.Env }>) {
       if (!res.ok) {
         console.error("couldn't send sign-in notification", res.status, await res.text());
       }
-    } catch (e) {
-      console.error("couldn't send sign-in notification", e);
+    } catch (error) {
+      console.error("couldn't send sign-in notification", error);
     }
   };
   c.executionCtx.waitUntil(send());

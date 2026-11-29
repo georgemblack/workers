@@ -38,7 +38,9 @@ export const accessMiddleware = createMiddleware().server(async ({ next, request
 });
 
 function parseCookie(cookieHeader: string | null, name: string): string | null {
-  if (!cookieHeader) return null;
+  if (!cookieHeader) {
+    return null;
+  }
   const match = cookieHeader
     .split(";")
     .map((c) => c.trim())

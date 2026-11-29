@@ -1,14 +1,13 @@
 import { parse } from "papaparse";
 
-import {
+import type {
   C1CreditRecord,
   Transaction,
-  Bool,
-  Account,
   AppleCardCreditRecord,
   C1CheckingRecord,
   AppleCardSavingsRecord,
 } from "@/lib/Types";
+import { Bool, Account } from "@/lib/Types";
 import {
   valid1CreditRecord,
   validAppleCardCreditRecord,
@@ -16,30 +15,29 @@ import {
   validC1CheckingRecord,
 } from "@/lib/Validate";
 
+type CsvRecord = C1CreditRecord | C1CheckingRecord | AppleCardCreditRecord | AppleCardSavingsRecord;
+
 /**
  * Generate a unique identifier for a raw transaction by:
  * 1. Sorting the keys of the raw transaction
  * 2. Concatenating the values of the sorted keys
  * 3. Removing all whitespace
  */
-function generateRecordId(record: any): string {
-  let id = "";
-  const keys = Object.keys(record);
-  keys.sort();
-  for (const key of keys) id += record[key];
-  id = id.replace(/\s/g, "");
-  return id;
+function generateRecordId(record: CsvRecord): string {
+  const entries: Array<[string, unknown]> = Object.entries(record);
+  entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return entries
+    .map(([, value]) => String(value))
+    .join("")
+    .replaceAll(/\s/g, "");
 }
 
 /**
  * Process is the main ingestion point for CSV imports.
  * It validates the contents of the CSV, and converts it to a standardized list of transactions.
  */
-export function process(
-  csv: string,
-  account: Account,
-): { transactions: Transaction[]; invalidCount: number; mergedCount: number } {
-  let transactions: Transaction[] = [];
+export function process(csv: string, account: Account) {
+  let transactions: Array<Transaction> = [];
   let invalidCount = 0;
 
   csv = csv.trim();
@@ -108,9 +106,9 @@ export function c1CreditRecordToTransaction(record: C1CreditRecord, account: Acc
 }
 
 export function c1CreditRecordsToTransactions(
-  records: C1CreditRecord[],
+  records: Array<C1CreditRecord>,
   account: Account,
-): Transaction[] {
+): Array<Transaction> {
   return records.map((record) => c1CreditRecordToTransaction(record, account));
 }
 
@@ -142,9 +140,9 @@ export function c1CheckingRecordToTransaction(
 }
 
 export function c1CheckingRecordsToTransactions(
-  records: C1CheckingRecord[],
+  records: Array<C1CheckingRecord>,
   account: Account,
-): Transaction[] {
+): Array<Transaction> {
   return records.map((record) => c1CheckingRecordToTransaction(record, account));
 }
 
@@ -160,9 +158,7 @@ export function appleCardCreditRecordToTransaction(
 
   // Remove negative sign from amount if it's a credit
   const amount =
-    credit === Bool.TRUE
-      ? Number(record["Amount (USD)"].substring(1))
-      : Number(record["Amount (USD)"]);
+    credit === Bool.TRUE ? Number(record["Amount (USD)"].slice(1)) : Number(record["Amount (USD)"]);
 
   return {
     key: generateRecordId(record),
@@ -182,9 +178,9 @@ export function appleCardCreditRecordToTransaction(
 }
 
 export function appleCardCreditRecordsToTransactions(
-  records: AppleCardCreditRecord[],
+  records: Array<AppleCardCreditRecord>,
   account: Account,
-): Transaction[] {
+): Array<Transaction> {
   return records.map((record) => appleCardCreditRecordToTransaction(record, account));
 }
 
@@ -215,9 +211,9 @@ export function appleCardSavingsRecordToTransaction(
 }
 
 export function appleCardSavingsRecordsToTransactions(
-  records: AppleCardSavingsRecord[],
+  records: Array<AppleCardSavingsRecord>,
   account: Account,
-): Transaction[] {
+): Array<Transaction> {
   return records.map((record) => appleCardSavingsRecordToTransaction(record, account));
 }
 
@@ -225,10 +221,7 @@ export function appleCardSavingsRecordsToTransactions(
  * Normalize transactions.
  * If two transactions have the same key, we were charged twice. Combine to a single transaction.
  */
-export function normalizeTransactions(transactions: Transaction[]): {
-  transactions: Transaction[];
-  mergedCount: number;
-} {
+export function normalizeTransactions(transactions: Array<Transaction>) {
   let result = transactions.slice();
 
   // Check for transactions with the same key
@@ -253,7 +246,7 @@ export function normalizeTransactions(transactions: Transaction[]): {
     // Add newly created transaction to result
     result.push({
       ...duplicateTransactions[0],
-      amount: amount,
+      amount,
       notes: "Merged duplicate transactions",
     });
   }

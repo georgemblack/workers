@@ -7,7 +7,7 @@ function Autosuggest({
   onChange,
 }: {
   value: string;
-  suggestions: string[];
+  suggestions: Array<string>;
   placeholder: string;
   onChange: (value: string) => void;
 }) {
@@ -24,7 +24,9 @@ function Autosuggest({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "ArrowRight" && consolidated.length > 0) onChange(consolidated[0]);
+          if (e.key === "ArrowRight" && consolidated.length > 0) {
+            onChange(consolidated[0]);
+          }
         }}
       />
       <div className="mt-1 flex h-8 flex-nowrap gap-1 overflow-hidden">

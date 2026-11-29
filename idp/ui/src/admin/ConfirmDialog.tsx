@@ -36,7 +36,7 @@ export function ConfirmDialog({
       <Dialog className="grid gap-4 px-6 py-5">
         <DialogHeader title={title} description={description} />
         <DialogActions>
-          <Button variant="destructive" loading={busy} onClick={confirm}>
+          <Button variant="destructive" loading={busy} onClick={() => void confirm()}>
             {confirmLabel}
           </Button>
         </DialogActions>

@@ -40,13 +40,13 @@ export async function startRegistration(env: Cloudflare.Env): Promise<{
   const options = await generateRegistrationOptions({
     rpName: RP_NAME,
     rpID: RP_ID,
-    userID: new TextEncoder().encode(USER_HANDLE) as Uint8Array<ArrayBuffer>,
+    userID: new Uint8Array(new TextEncoder().encode(USER_HANDLE)),
     userName: USER_NAME,
     userDisplayName: USER_DISPLAY_NAME,
     attestationType: "none",
     excludeCredentials: existing.map((c) => ({
       id: c.credential_id,
-      transports: c.transports as AuthenticatorTransportFuture[],
+      transports: c.transports,
     })),
     authenticatorSelection: {
       residentKey: "required",
@@ -66,7 +66,9 @@ export async function finishRegistration(
   label: string | null,
 ): Promise<{ ok: true; credentialId: string } | { ok: false; error: PasskeyError }> {
   const expectedChallenge = await consumeWebauthnChallenge(env.DB, `reg:${challengeId}`);
-  if (!expectedChallenge) return { ok: false, error: "challenge_expired" };
+  if (!expectedChallenge) {
+    return { ok: false, error: "challenge_expired" };
+  }
 
   const verification = await verifyRegistrationResponse({
     response,
@@ -85,7 +87,7 @@ export async function finishRegistration(
     credential_id: info.credential.id,
     public_key: info.credential.publicKey,
     counter: info.credential.counter,
-    transports: (info.credential.transports as string[] | undefined) ?? [],
+    transports: info.credential.transports ?? [],
     device_type: info.credentialDeviceType,
     backed_up: info.credentialBackedUp,
     label,
@@ -104,7 +106,7 @@ export async function startAuthentication(env: Cloudflare.Env): Promise<{
     userVerification: "required",
     allowCredentials: credentials.map((c) => ({
       id: c.credential_id,
-      transports: c.transports as AuthenticatorTransportFuture[],
+      transports: c.transports,
     })),
   });
   const challengeId = randomToken(16);
@@ -121,10 +123,14 @@ export async function finishAuthentication(
   | { ok: false; error: PasskeyError }
 > {
   const expectedChallenge = await consumeWebauthnChallenge(env.DB, `auth:${challengeId}`);
-  if (!expectedChallenge) return { ok: false, error: "challenge_expired" };
+  if (!expectedChallenge) {
+    return { ok: false, error: "challenge_expired" };
+  }
 
   const cred = await getCredential(env.DB, response.id);
-  if (!cred) return { ok: false, error: "passkey_verification_failed" };
+  if (!cred) {
+    return { ok: false, error: "passkey_verification_failed" };
+  }
 
   const verification = await verifyAuthenticationResponse({
     response,
@@ -133,14 +139,16 @@ export async function finishAuthentication(
     expectedRPID: RP_ID,
     credential: {
       id: cred.credential_id,
-      publicKey: cred.public_key as Uint8Array<ArrayBuffer>,
+      publicKey: cred.public_key,
       counter: cred.counter,
-      transports: cred.transports as AuthenticatorTransportFuture[],
+      transports: cred.transports,
     },
     requireUserVerification: true,
   }).catch(logVerificationError);
 
-  if (!verification?.verified) return { ok: false, error: "passkey_verification_failed" };
+  if (!verification?.verified) {
+    return { ok: false, error: "passkey_verification_failed" };
+  }
 
   await updateCredentialCounter(
     env.DB,
@@ -150,12 +158,3 @@ export async function finishAuthentication(
 
   return { ok: true, sub: USER_HANDLE, credentialId: cred.credential_id, label: cred.label };
 }
-
-type AuthenticatorTransportFuture =
-  | "ble"
-  | "cable"
-  | "hybrid"
-  | "internal"
-  | "nfc"
-  | "smart-card"
-  | "usb";

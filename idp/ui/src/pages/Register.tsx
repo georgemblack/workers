@@ -1,6 +1,6 @@
 import { Banner, Button, Input, Link, SensitiveInput, Text } from "@cloudflare/kumo";
 import { useEffect, useState } from "react";
-import { getAuthState, registerPasskey } from "../api";
+import { errorMessage, getAuthState, registerPasskey } from "../api";
 import { AuthCard } from "../AuthCard";
 import { mount } from "../mount";
 
@@ -17,13 +17,14 @@ function Register() {
   useEffect(() => {
     getAuthState()
       .then((state) => {
-        if (!state.has_credential) setNeedsBootstrap(true);
-        else if (!state.authenticated) {
+        if (!state.has_credential) {
+          setNeedsBootstrap(true);
+        } else if (!state.authenticated) {
           setCanRegister(false);
           setError("A passkey already exists. Sign in first to add another.");
         }
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((error_: unknown) => setError(errorMessage(error_)));
   }, []);
 
   async function register() {
@@ -36,8 +37,8 @@ function Register() {
       });
       setDone(true);
       setTimeout(() => (location.href = "/admin"), 800);
-    } catch (e) {
-      setError(`Registration failed: ${(e as Error).message}`);
+    } catch (error_) {
+      setError(`Registration failed: ${errorMessage(error_)}`);
       setBusy(false);
     }
   }
@@ -63,7 +64,12 @@ function Register() {
         value={label}
         onChange={(e) => setLabel(e.target.value)}
       />
-      <Button variant="primary" loading={busy} disabled={!canRegister || done} onClick={register}>
+      <Button
+        variant="primary"
+        loading={busy}
+        disabled={!canRegister || done}
+        onClick={() => void register()}
+      >
         Register passkey
       </Button>
       <Text variant="secondary" size="sm">

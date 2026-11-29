@@ -67,7 +67,9 @@ export async function createRuntime(respond) {
     runtime.dispatchFetch("http://localhost" + path, init);
   const json = async (path) => {
     const response = await request(path);
-    if (!response.ok) throw new Error("Read failed: " + response.status);
+    if (!response.ok) {
+      throw new Error("Read failed: " + response.status);
+    }
     return response.json();
   };
   async function send(id, text) {
@@ -76,13 +78,14 @@ export async function createRuntime(respond) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, text, source: "api" }),
     });
-    if (response.status !== 202)
+    if (response.status !== 202) {
       throw new Error(
         "Capture rejected: " + response.status + " " + (await response.text()),
       );
+    }
     return response.json();
   }
-  async function wait(id, timeout = 120000) {
+  async function wait(id, timeout = 120_000) {
     const start = Date.now();
     while (Date.now() - start < timeout) {
       const state = await json("/api/chat");
@@ -91,13 +94,16 @@ export async function createRuntime(respond) {
         message &&
         ["done", "unanswered", "parked"].includes(message.result.status)
       ) {
-        if (message.result.status !== "done")
+        if (message.result.status !== "done") {
           throw new Error(
             "Operation failed: " + JSON.stringify(message.result),
           );
+        }
         return message;
       }
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 250);
+      });
     }
     throw new Error("Timed out waiting for " + id);
   }

@@ -17,6 +17,6 @@ export async function sendNotification(
   });
   if (!res.ok) {
     await deleteOpenToken(env, token);
-    throw new Error(`Webhook failed: ${res.status} ${(await res.text()).substring(0, 500)}`);
+    throw new Error(`Webhook failed: ${res.status} ${(await res.text()).slice(0, 500)}`);
   }
 }

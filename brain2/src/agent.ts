@@ -4,7 +4,8 @@ import { createRegistry, Harness } from "@earendil-works/pi-durable";
 import { PiHarness } from "agents/harness/pi";
 import { Lifecycle } from "agents/lifecycle";
 
-import { Store, captureInput, type CaptureRow } from "./store";
+import { Store, captureInput } from "./store";
+import type { CaptureRow } from "./store";
 import { createBrainAI } from "./model";
 import { BackgroundWork } from "./background";
 import { modules, registry } from "./modules";
@@ -59,8 +60,8 @@ export class Brain2 extends DurableObject<Env> {
             // Stored records are the memory, not the chat history, so compact
             // once the conversation passes about 25K tokens.
             compaction: {
-              reserveTokens: Math.max(16384, contextWindow - 25_000),
-              keepRecentTokens: 8_000,
+              reserveTokens: Math.max(16_384, contextWindow - 25_000),
+              keepRecentTokens: 8000,
             },
             afterFailedRun: "continue",
           },
@@ -86,13 +87,16 @@ export class Brain2 extends DurableObject<Env> {
       const operation = operations.find((op) => op.operationId === delivery.id);
       if (operation) {
         this.store.result(delivery.id, { status: operation.status }, false);
-        if (operation.status !== "parked") pending = true;
-      } else
+        if (operation.status !== "parked") {
+          pending = true;
+        }
+      } else {
         this.store.result(
           delivery.id,
           await this.harness.wait(delivery.id),
           true,
         );
+      }
     }
     return (
       pending || this.store.deliveries().some((d) => d.state === "pending")
@@ -140,7 +144,7 @@ export class Brain2 extends DurableObject<Env> {
       this.modelReady = this.harness
         .session()
         .setModel(this.ai(this.env.MODEL))
-        .catch((error) => {
+        .catch((error: unknown) => {
           this.modelReady = undefined;
           throw error;
         });
@@ -152,7 +156,9 @@ export class Brain2 extends DurableObject<Env> {
     await this.lifecycle.start();
     const { id = crypto.randomUUID(), ...data } = captureInput.parse(input);
     this.store.capture(id, data);
-    if (this.store.completed(id)) return { id, accepted: false };
+    if (this.store.completed(id)) {
+      return { id, accepted: false };
+    }
     // The durable delivery row and job exist before Pi submission; retries repair any gap.
     await this.background.schedule();
     const receipt = await this.submitCapture(this.store.getCapture(id));
@@ -161,26 +167,29 @@ export class Brain2 extends DurableObject<Env> {
   /** Everything the browser shows, or null when nothing changed since `rev`. */
   stateSnapshot(rev?: number): StateResponse | null {
     const current = this.store.rev();
-    if (rev === current) return null;
+    if (rev === current) {
+      return null;
+    }
     const date = today(this.env.TIMEZONE);
-    const views: Record<string, unknown> = {};
-    for (const module of modules)
-      if (module.title && module.view)
-        views[module.id] = module.view(this.store, date);
+    // Each module with a tab supplies the view that StateResponse names after its ID.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const views = Object.fromEntries(
+      modules.flatMap((module) =>
+        module.title && module.view
+          ? [[module.id, module.view(this.store, date)]]
+          : [],
+      ),
+    ) as StateResponse["views"];
     return {
       rev: current,
       messages: this.store.conversation().map((message): ChatMessage => {
-        const status = (
-          ["queued", "running", "done", "unanswered", "parked"].includes(
-            message.result.status,
-          )
-            ? message.result.status
-            : "queued"
-        ) as ChatMessage["status"];
-        return {
+        const status = isChatStatus(message.result.status)
+          ? message.result.status
+          : "queued";
+        const chatMessage: ChatMessage = {
           id: message.id,
           text: message.text,
-          source: message.source as ChatMessage["source"],
+          source: message.source,
           created_at: message.created_at,
           refs: message.refs
             .map((id) => this.store.getNode(id))
@@ -191,15 +200,18 @@ export class Brain2 extends DurableObject<Env> {
             status === "done" && message.result.text
               ? renderMarkdown(message.result.text)
               : "",
-          ...(status === "unanswered"
-            ? { detail: message.result.detail ?? message.result.reason }
-            : {}),
         };
+        if (status === "unanswered") {
+          chatMessage.detail = message.result.detail ?? message.result.reason;
+        }
+        return chatMessage;
       }),
-      tabs: modules
-        .filter((module) => module.title && module.view)
-        .map((module) => ({ id: module.id, title: module.title! })),
-      views: views as StateResponse["views"],
+      tabs: modules.flatMap((module) =>
+        module.title && module.view
+          ? [{ id: module.id, title: module.title }]
+          : [],
+      ),
+      views,
     };
   }
   nodeDetail(id: string): NodeDetail | null {
@@ -212,7 +224,7 @@ export class Brain2 extends DurableObject<Env> {
         captureId: `import-${Date.now()}`,
         dryRun,
       });
-      return { ok: true, ...result, errors: [] as string[] };
+      return { ok: true, ...result, errors: [] as Array<string> };
     } catch (error) {
       return {
         ok: false,
@@ -231,4 +243,16 @@ export class Brain2 extends DurableObject<Env> {
     await this.background.schedule();
     return { ok: true };
   }
+}
+
+const chatStatuses = new Set([
+  "queued",
+  "running",
+  "done",
+  "unanswered",
+  "parked",
+]);
+
+function isChatStatus(status: string): status is ChatMessage["status"] {
+  return chatStatuses.has(status);
 }

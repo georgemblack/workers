@@ -2,7 +2,8 @@ import { Button } from "@cloudflare/kumo";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRouter } from "@tanstack/react-router";
 
-import { deleteLink, Link as LinkType, listLinks } from "@/data/db";
+import type { Link as LinkType } from "@/data/db";
+import { deleteLink, listLinks } from "@/data/db";
 
 export const Route = createFileRoute("/")({
   component: LinksPage,
@@ -40,7 +41,7 @@ function LinksPage() {
               shape="square"
               size="sm"
               aria-label="Delete link"
-              onClick={() => handleDelete(link.id)}
+              onClick={() => void handleDelete(link.id)}
             >
               X
             </Button>

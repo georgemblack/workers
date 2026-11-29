@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import ReviewForm from "@/components/ReviewForm";
 import { getMerchants, getTransactions } from "@/data/db";
-import { Transaction } from "@/lib/Types";
+import type { Transaction } from "@/lib/Types";
 
 export const Route = createFileRoute("/review")({
   component: ReviewPage,
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/review")({
 
 function ReviewPage() {
   const initialData = Route.useLoaderData();
-  const [transactions, setTransactions] = useState<Transaction[]>(initialData.transactions);
+  const [transactions, setTransactions] = useState<Array<Transaction>>(initialData.transactions);
   const [amount, setAmount] = useState<string>("");
 
   const handleComplete = (id: number) => {
@@ -27,7 +27,9 @@ function ReviewPage() {
   };
 
   const filtered = transactions.filter((transaction) => {
-    if (amount === "") return true;
+    if (amount === "") {
+      return true;
+    }
     return transaction.amount === Number(amount);
   });
 

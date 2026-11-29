@@ -28,7 +28,7 @@ These are not negotiable without asking George.
 
 Use `pnpm` and the package scripts, never `npm`/`npx` or bare `cf`/`wrangler`.
 
-- `pnpm run check` — TypeScript
+- `pnpm run check` — TypeScript and Oxlint (`pnpm run lint` runs Oxlint alone)
 - `pnpm run test` — store, view and workerd integration tests (no paid requests)
 - `pnpm run dryrun` — bundle and validate without deploying
 - `pnpm run dev` — local Worker; copy `.dev.vars.example` to `.dev.vars` first

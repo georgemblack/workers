@@ -4,6 +4,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { getPlatformProxy } from "wrangler";
 import { rawResponse } from "../src/ai.ts";
 import { createRuntime, reply } from "./runtime.mjs";
+const open = (i) =>
+  i.kind === "item" && !["done", "dropped"].includes(i.status);
 await mkdir(".cloudflare", { recursive: true });
 await writeFile(
   ".cloudflare/eval-gateway.json",
@@ -24,8 +26,9 @@ let app;
 try {
   app = await createRuntime(async ({ model, input, options }) => {
     // Organizer behavior has a separate live evaluation; isolate the capture agent here.
-    if (JSON.stringify(input).includes("Organize a personal dashboard"))
+    if (JSON.stringify(input).includes("Organize a personal dashboard")) {
       return reply(JSON.stringify({ groups: [] }));
+    }
     const response = rawResponse(
       await platform.env.AI.run(model, input, options),
     );
@@ -50,14 +53,12 @@ try {
       kind: r.kind,
     }));
   }
-  const open = (i) =>
-    i.kind === "item" && !["done", "dropped"].includes(i.status);
   await say(
     "We are expecting a baby on May 15, 2027. Need to get baby supplies ready beforehand.",
   );
   await say("I need to buy size 1 diapers.");
   let data = await records();
-  let diapers = data.find((i) => open(i) && /diaper/i.test(i.title));
+  const diapers = data.find((i) => open(i) && /diaper/i.test(i.title));
   assert(diapers, "Missing diaper task");
   assert(
     diapers.parent_id || diapers.context_ids.length,
@@ -171,11 +172,12 @@ try {
     "PASS: contextual capture, corrected dates, lowered priorities, partial completion, follow-ups, retrieval-only questions, dropped ideas, explicit waiting follow-up.",
   );
 } catch (error) {
-  if (app)
+  if (app) {
     await writeFile(
       ".cloudflare/agent-evaluation-failure.json",
       JSON.stringify(await app.json("/api/export"), null, 2),
     );
+  }
   throw error;
 } finally {
   await app?.dispose();

@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import type { PeopleView as View, PersonRow } from "../../shared/contracts";
-import { filterPeople, type Ref } from "../logic";
+import { filterPeople } from "../logic";
+import type { Ref } from "../logic";
 
 const shortDate = (date: string) =>
   new Date(date + "T12:00:00Z").toLocaleDateString("en-US", {
@@ -19,6 +20,7 @@ function Person({
   return (
     <li class="item">
       <button
+        type="button"
         class="pick"
         onClick={() => onOpen({ id: person.id, title: person.name })}
       >
@@ -54,7 +56,7 @@ export function PeopleView({
       placeholder="Find someone…"
       aria-label="Find someone"
       value={query}
-      onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
+      onInput={(e) => setQuery(e.currentTarget.value)}
     />
   );
   if (query.trim()) {
@@ -76,8 +78,9 @@ export function PeopleView({
       </>
     );
   }
-  if (!everyone.length && !view.catch_up.length)
+  if (!everyone.length && !view.catch_up.length) {
     return <p class="empty">No one yet. Tell me about someone.</p>;
+  }
   return (
     <>
       {filter}
@@ -88,6 +91,7 @@ export function PeopleView({
             {view.catch_up.map(({ person, followups }) => (
               <li class="item" key={person.id}>
                 <button
+                  type="button"
                   class="pick"
                   onClick={() => onOpen({ id: person.id, title: person.name })}
                 >
@@ -97,6 +101,7 @@ export function PeopleView({
                   {followups.map((f) => (
                     <li class="item" key={f.id}>
                       <button
+                        type="button"
                         class="pick"
                         onClick={() => onPick({ id: f.id, title: f.title })}
                       >
@@ -118,6 +123,7 @@ export function PeopleView({
             {view.birthdays.map((b) => (
               <li class="item" key={b.id}>
                 <button
+                  type="button"
                   class="pick"
                   onClick={() => onOpen({ id: b.id, title: b.name })}
                 >
@@ -157,6 +163,7 @@ export function PeopleView({
           {circle.households.map((h) => (
             <div class="household" key={h.id}>
               <button
+                type="button"
                 class="pick subheading"
                 onClick={() => onOpen({ id: h.id, title: h.title })}
               >

@@ -50,15 +50,20 @@ function respond({ input }) {
     .filter((item) => item.type === "function_call_output");
   for (const item of done) {
     let value = item.output;
-    if (Array.isArray(value)) value = value.map((part) => part.text).join("");
+    if (Array.isArray(value)) {
+      value = value.map((part) => part.text).join("");
+    }
     try {
       value = JSON.parse(value);
-    } catch {}
+    } catch {
+      // Not JSON, so keep the text as it is.
+    }
     outputs.set(item.call_id, value);
   }
   const script = scripts[words[0]];
-  if (script && done.length === 0)
+  if (script && done.length === 0) {
     return completion(script(done, words.slice(1)));
+  }
   return reply("Done.");
 }
 
@@ -76,7 +81,7 @@ beforeAll(async () => {
       name: "personal",
     },
   );
-}, 30000);
+}, 30_000);
 afterAll(async () => {
   await app?.dispose();
 });
@@ -103,7 +108,7 @@ it("creates a note stamped with its message, once, even when the call replays", 
   await say("replay");
   expect(await rows("SELECT * FROM nodes WHERE type = 'note'")).toHaveLength(1);
   expect(await rows("SELECT * FROM changes")).toHaveLength(1);
-}, 60000);
+}, 60_000);
 
 it("returns errors to the model instead of failing the run", async () => {
   const [note] = await rows("SELECT id FROM nodes WHERE type = 'note'");
@@ -115,7 +120,7 @@ it("returns errors to the model instead of failing the run", async () => {
   await say("badargs");
   expect(JSON.stringify(outputs.get("call-bad"))).toMatch(/Validation failed/);
   expect(await rows("SELECT * FROM nodes WHERE type = 'note'")).toHaveLength(1);
-}, 60000);
+}, 60_000);
 
 it("adds an entry to two records and serves state and record detail", async () => {
   const before = await app.request("/api/state");
@@ -144,7 +149,7 @@ it("adds an entry to two records and serves state and record detail", async () =
   expect(detail.node.title).toBe("Wifi password");
   expect(detail.timeline.map((e) => e.text)).toEqual(["Changed the router"]);
   expect((await app.request("/api/nodes/note_missing")).status).toBe(404);
-}, 60000);
+}, 60_000);
 
 it("tells the model which records the user pointed at", async () => {
   const [note] = await rows("SELECT id FROM nodes WHERE type = 'note'");
@@ -168,4 +173,4 @@ it("tells the model which records the user pointed at", async () => {
     `Refers to: "Wifi password" (${note.id})\n\nwhat is this`,
   );
   expect(lastText).not.toContain("note_missing");
-}, 60000);
+}, 60_000);

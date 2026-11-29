@@ -28,7 +28,7 @@ function ControlsPage() {
     <main className="page-standard-width">
       <h1 className="text-xl font-semibold">Controls</h1>
       <div className="mt-4">
-        <Button onClick={handleRequeue} disabled={isQueueing}>
+        <Button onClick={() => void handleRequeue()} disabled={isQueueing}>
           {isQueueing ? "Re-queueing…" : "Re-queue un-reviewed transactions"}
         </Button>
       </div>

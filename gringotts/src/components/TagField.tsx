@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import Autosuggest from "@/components/Autosuggest";
 import { Tag, TagNames, getProperTag } from "@/lib/Types";
@@ -12,18 +12,22 @@ function TagField({ value, onSelect }: { value: Tag | null; onSelect: (tag: Tag)
 
     // If the current user input matches a tag, find 'proper' tag and send to parent.
     const proper = getProperTag(selected);
-    if (proper) onSelect(proper);
+    if (proper) {
+      onSelect(proper);
+    }
   };
 
-  useEffect(() => {
-    if (value) setInput(TagNames[value]);
-    if (value === null) setInput("");
-  }, [value]);
+  // When the parent changes the value, show the new tag's name.
+  const [previousValue, setPreviousValue] = useState(value);
+  if (value !== previousValue) {
+    setPreviousValue(value);
+    setInput(value ? TagNames[value] : "");
+  }
 
   return (
     <Autosuggest
       value={input}
-      suggestions={Object.keys(Tag).map((key) => TagNames[key as Tag])}
+      suggestions={Object.values(Tag).map((tag) => TagNames[tag])}
       placeholder="Tag"
       onChange={handleChange}
     />

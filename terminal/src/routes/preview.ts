@@ -8,10 +8,10 @@ export const preview = new Hono<{ Bindings: Cloudflare.Env }>();
 
 // Every template lives here so the preview route can find it by name. Add new
 // templates to this map as they're created.
-const templates: Record<string, string> = {
-  today: todayTemplate,
-  upcoming: upcomingTemplate,
-};
+const templates = new Map([
+  ["today", todayTemplate],
+  ["upcoming", upcomingTemplate],
+]);
 
 const engine = new Liquid();
 
@@ -56,9 +56,11 @@ function wrap(markup: string): string {
 // during development. Edit mock.json to try different data. Visit e.g.
 // /preview/today.
 preview.get("/preview/:name", async (c) => {
-  const template = templates[c.req.param("name")];
-  if (!template) return c.text("template not found", 404);
+  const template = templates.get(c.req.param("name"));
+  if (!template) {
+    return c.text("template not found", 404);
+  }
 
-  const markup = await engine.parseAndRender(template, mockData);
+  const markup = String(await engine.parseAndRender(template, mockData));
   return c.html(wrap(markup));
 });

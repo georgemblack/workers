@@ -1,10 +1,12 @@
 import { Button, Collapsible, Empty, InlineCopyText, LayerCard, Text } from "@cloudflare/kumo";
 import { CaretDownIcon, PlugsConnectedIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { deleteClient, type Client } from "../api";
+import { errorMessage, deleteClient } from "../api";
+import type { Client } from "../api";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { NewClientDialog } from "./NewClientDialog";
-import { LabeledValue, RowText, SectionHeader, formatDate, type Notify } from "./shared";
+import { LabeledValue, RowText, SectionHeader, formatDate } from "./shared";
+import type { Notify } from "./shared";
 
 // The list of OIDC clients. Each row shows the basics; clicking it opens the
 // rest of the client's details, including Delete.
@@ -14,7 +16,7 @@ export function ClientsSection({
   onChange,
   notify,
 }: {
-  clients: Client[];
+  clients: Array<Client>;
   defaultEmail: string;
   onChange: () => void;
   notify: Notify;
@@ -26,8 +28,8 @@ export function ClientsSection({
     try {
       await deleteClient(client.client_id);
       onChange();
-    } catch (e) {
-      notify("error", `Couldn't delete the client: ${(e as Error).message}`);
+    } catch (error) {
+      notify("error", `Couldn't delete the client: ${errorMessage(error)}`);
     }
   }
 
@@ -75,7 +77,11 @@ export function ClientsSection({
         title="Delete client?"
         description={`${deleting?.name ?? "This client"} won't be able to sign in through this idp anymore. This can't be undone.`}
         confirmLabel="Delete client"
-        onConfirm={() => remove(deleting!)}
+        onConfirm={async () => {
+          if (deleting) {
+            await remove(deleting);
+          }
+        }}
         onClose={() => setDeleting(null)}
       />
     </section>
@@ -140,8 +146,10 @@ function ClientRow({
   );
 }
 
-function UrlList({ urls }: { urls: string[] }) {
-  if (urls.length === 0) return <Text variant="secondary">None</Text>;
+function UrlList({ urls }: { urls: Array<string> }) {
+  if (urls.length === 0) {
+    return <Text variant="secondary">None</Text>;
+  }
   return (
     <div className="grid gap-1 break-all">
       {urls.map((url) => (

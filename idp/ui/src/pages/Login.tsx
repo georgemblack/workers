@@ -1,7 +1,7 @@
 import { Button, Text } from "@cloudflare/kumo";
 import { FingerprintIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import { getAuthState, safeNext, signInWithPasskey } from "../api";
+import { errorMessage, getAuthState, safeNext, signInWithPasskey } from "../api";
 import { FlowPage } from "../FlowPage";
 import { mount } from "../mount";
 
@@ -17,13 +17,14 @@ function Login() {
   useEffect(() => {
     getAuthState()
       .then((state) => {
-        if (state.authenticated) location.replace(next);
-        else if (!state.has_credential) {
+        if (state.authenticated) {
+          location.replace(next);
+        } else if (!state.has_credential) {
           setCanSignIn(false);
           setError("No passkeys are registered yet.");
         }
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((error_: unknown) => setError(errorMessage(error_)));
   }, []);
 
   async function signIn() {
@@ -32,8 +33,8 @@ function Login() {
     try {
       await signInWithPasskey();
       location.replace(next);
-    } catch (e) {
-      setError(`Sign-in failed: ${(e as Error).message}`);
+    } catch (error_) {
+      setError(`Sign-in failed: ${errorMessage(error_)}`);
       setBusy(false);
     }
   }
@@ -45,7 +46,7 @@ function Login() {
         icon={<FingerprintIcon />}
         loading={busy}
         disabled={!canSignIn}
-        onClick={signIn}
+        onClick={() => void signIn()}
       >
         Sign in with passkey
       </Button>

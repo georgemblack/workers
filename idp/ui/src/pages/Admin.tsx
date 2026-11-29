@@ -1,6 +1,7 @@
 import { Loader } from "@cloudflare/kumo";
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, listClients, listCredentials, type Client, type Credential } from "../api";
+import { ApiError, errorMessage, listClients, listCredentials } from "../api";
+import type { Client, Credential } from "../api";
 import { ClientsSection } from "../admin/ClientsSection";
 import { PasskeysSection } from "../admin/PasskeysSection";
 import { SessionsSection } from "../admin/SessionsSection";
@@ -9,33 +10,40 @@ import type { Notify, Status } from "../admin/shared";
 import { mount } from "../mount";
 
 interface Data {
-  clients: Client[];
+  clients: Array<Client>;
   defaultEmail: string;
-  credentials: Credential[];
+  credentials: Array<Credential>;
+}
+
+async function fetchData(): Promise<Data> {
+  const [clients, credentials] = await Promise.all([listClients(), listCredentials()]);
+  return {
+    clients: clients.clients,
+    defaultEmail: clients.default_email,
+    credentials: credentials.credentials,
+  };
 }
 
 function Admin() {
   const [data, setData] = useState<Data | null>(null);
   const [status, setStatus] = useState<Status>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const [clients, credentials] = await Promise.all([listClients(), listCredentials()]);
-      setData({
-        clients: clients.clients,
-        defaultEmail: clients.default_email,
-        credentials: credentials.credentials,
-      });
-    } catch (e) {
-      // Signed out: go sign in, then come back here.
-      if (e instanceof ApiError && e.status === 401) location.replace("/login?next=/admin");
-      else setStatus({ kind: "error", message: (e as Error).message });
+  const fail = useCallback((error: unknown) => {
+    // Signed out: go sign in, then come back here.
+    if (error instanceof ApiError && error.status === 401) {
+      location.replace("/login?next=/admin");
+    } else {
+      setStatus({ kind: "error", message: errorMessage(error) });
     }
   }, []);
 
+  const load = useCallback(() => {
+    fetchData().then(setData, fail);
+  }, [fail]);
+
   useEffect(() => {
-    void load();
-  }, [load]);
+    fetchData().then(setData, fail);
+  }, [fail]);
 
   const notify: Notify = (kind, message) => setStatus({ kind, message });
 

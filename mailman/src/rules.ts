@@ -68,6 +68,13 @@ export const CATEGORIES = {
   },
 } satisfies Record<string, Rule>;
 
+function isCategory(name: string): name is Category {
+  return Object.hasOwn(CATEGORIES, name);
+}
+
+// Every category name, in priority order.
+export const CATEGORY_NAMES = Object.keys(CATEGORIES).filter(isCategory);
+
 export type Category = keyof typeof CATEGORIES;
 
 export type Action = {
@@ -79,8 +86,11 @@ export type Action = {
 
 // Returns what to do with an email given the categories it matched, or null to leave it in the inbox.
 export function decide(matches: Set<Category>): Action | null {
-  for (const [category, rule] of Object.entries(CATEGORIES) as [Category, Rule][]) {
-    if (!matches.has(category)) continue;
+  for (const category of CATEGORY_NAMES) {
+    if (!matches.has(category)) {
+      continue;
+    }
+    const rule: Rule = CATEGORIES[category];
     const { mailbox, emoji, shouldNotify } = rule;
     return { category, mailbox, emoji, notify: shouldNotify?.() ?? true };
   }

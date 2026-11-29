@@ -7,7 +7,8 @@ import Autosuggest from "@/components/Autosuggest";
 import CategoryField from "@/components/CategoryField";
 import TagField from "@/components/TagField";
 import { getMerchants, saveTransaction } from "@/data/db";
-import { Account, Bool, Category, Tag } from "@/lib/Types";
+import type { Category, Tag } from "@/lib/Types";
+import { Account, Bool } from "@/lib/Types";
 
 export const Route = createFileRoute("/add")({
   component: AddPage,
@@ -31,7 +32,9 @@ function AddPage() {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (merchant === "" || category === null) return;
+    if (merchant === "" || category === null) {
+      return;
+    }
 
     const result = await saveTransaction({
       data: {
@@ -62,7 +65,7 @@ function AddPage() {
 
   return (
     <main className="page-standard-width">
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={(event) => void handleSubmit(event)}>
         <div className="mt-4 flex gap-2">
           <Input
             className="flex-1"

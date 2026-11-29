@@ -1,4 +1,5 @@
-import { StrictMode, type ReactNode } from "react";
+import { StrictMode } from "react";
+import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 
@@ -16,5 +17,9 @@ function followSystemTheme() {
 // Every page calls this once to render itself into #root.
 export function mount(page: ReactNode) {
   followSystemTheme();
-  createRoot(document.getElementById("root")!).render(<StrictMode>{page}</StrictMode>);
+  const root = document.getElementById("root");
+  if (!root) {
+    throw new Error("The page has no #root element");
+  }
+  createRoot(root).render(<StrictMode>{page}</StrictMode>);
 }

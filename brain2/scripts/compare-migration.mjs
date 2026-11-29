@@ -17,5 +17,9 @@ const today = new Date().toLocaleDateString("en-CA", {
   timeZone: data.timezone ?? "America/Chicago",
 });
 const lines = compare(data, state, today);
-for (const line of lines) console.log(line);
-if (lines.some((line) => line.startsWith("MISMATCH"))) process.exitCode = 1;
+for (const line of lines) {
+  console.log(line);
+}
+if (lines.some((line) => line.startsWith("MISMATCH"))) {
+  process.exitCode = 1;
+}

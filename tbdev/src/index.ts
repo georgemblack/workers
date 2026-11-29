@@ -31,17 +31,20 @@ const randomInt = (min: number, max: number) => min + Math.floor(Math.random() *
 
 // Temporary: pretend work is happening so spans have a visible duration.
 const simulateWork = (minMs: number, maxMs: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, randomInt(minMs, maxMs)));
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, randomInt(minMs, maxMs));
+  });
 
 // Runs a step inside its own span. If the step fails, the error is recorded on the span before rethrowing.
 function step<T>(name: string, fn: (span: Span) => Promise<T> | T): Promise<T> {
   return tracing.enterSpan(name, async (span) => {
     try {
       return await fn(span);
-    } catch (err) {
-      span.recordException(err as Error);
-      span.setStatus({ code: "error", message: (err as Error).message });
-      throw err;
+    } catch (error) {
+      const err = error instanceof Error ? error : new Error(String(error));
+      span.recordException(err);
+      span.setStatus({ code: "error", message: err.message });
+      throw error;
     }
   });
 }
@@ -66,7 +69,9 @@ async function loadProfile(userId: string) {
 
     await step("profileCache", () => simulateWork(2, 10));
     if (!cacheHit) {
-      if (Math.random() < 0.3) console.warn(WARN_MESSAGES[randomInt(0, WARN_MESSAGES.length - 1)]);
+      if (Math.random() < 0.3) {
+        console.warn(WARN_MESSAGES[randomInt(0, WARN_MESSAGES.length - 1)]);
+      }
       await step("profileDatabase", async (dbSpan) => {
         dbSpan.setAttribute("db.rows", randomInt(1, 5));
         await simulateWork(20, 120);
@@ -98,7 +103,9 @@ async function callUpstream() {
   return step("callUpstream", async (span) => {
     span.setAttribute("upstream.name", "recommendations");
     await simulateWork(30, 200);
-    if (Math.random() < 0.15) console.warn({ event: "upstream_slow", upstream: "recommendations" });
+    if (Math.random() < 0.15) {
+      console.warn({ event: "upstream_slow", upstream: "recommendations" });
+    }
     maybeFail();
     return { items: randomInt(0, 20) };
   });
@@ -169,7 +176,9 @@ export default {
     const count = randomInt(1, 5);
     for (let i = 0; i < count; i++) {
       // Pause a random amount between requests so they don't arrive in a burst.
-      if (i > 0) await simulateWork(500, 5000);
+      if (i > 0) {
+        await simulateWork(500, 5000);
+      }
 
       const response = await fetch(PUBLIC_URL);
       // Errors are expected here, so just read the body and move on.

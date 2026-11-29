@@ -1,9 +1,10 @@
 import { Button } from "@cloudflare/kumo";
 import { SignOutIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { signOutEverywhere } from "../api";
+import { errorMessage, signOutEverywhere } from "../api";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { SectionHeader, type Notify } from "./shared";
+import { SectionHeader } from "./shared";
+import type { Notify } from "./shared";
 
 // Signs out every device at once, for when one is lost or stolen.
 export function SessionsSection({ notify }: { notify: Notify }) {
@@ -14,8 +15,8 @@ export function SessionsSection({ notify }: { notify: Notify }) {
       await signOutEverywhere();
       // This device is signed out too.
       location.replace("/login?next=/admin");
-    } catch (e) {
-      notify("error", `Couldn't sign out everywhere: ${(e as Error).message}`);
+    } catch (error) {
+      notify("error", `Couldn't sign out everywhere: ${errorMessage(error)}`);
     }
   }
 

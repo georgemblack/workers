@@ -28,7 +28,7 @@ const good = file([
 let app;
 beforeAll(async () => {
   app = await createRuntime(() => reply("OK"));
-}, 30000);
+}, 30_000);
 afterAll(async () => {
   await app?.dispose();
 });
@@ -84,11 +84,12 @@ it("serves the import page and accepts files larger than a message", async () =>
   expect(page.status).toBe(200);
   expect(await page.text()).toContain('<script src="/app.js" defer></script>');
   const big = file([
-    node("area_big", "area", "Big", { body: "x".repeat(11000) }),
+    node("area_big", "area", "Big", { body: "x".repeat(11_000) }),
   ]);
-  for (let i = 0; i < 20; i++)
+  for (let i = 0; i < 20; i++) {
     big.nodes.push(
-      node(`area_${i}`, "area", `Area ${i}`, { body: "y".repeat(11000) }),
+      node(`area_${i}`, "area", `Area ${i}`, { body: "y".repeat(11_000) }),
     );
+  }
   expect((await post(big, true)).status).toBe(200);
 });

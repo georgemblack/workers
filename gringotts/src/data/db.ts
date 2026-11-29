@@ -3,19 +3,15 @@ import { env } from "cloudflare:workers";
 
 import { applyImportRules } from "@/lib/ImportRules";
 import { process } from "@/lib/Process";
+import type { Account, DBResult, MonthSummary, Rule, Summary, Transaction } from "@/lib/Types";
 import {
-  Account,
-  Bool,
   Category,
-  DBResult,
   Group,
   Groups,
   Month,
-  MonthSummary,
-  Rule,
-  Summary,
-  Transaction,
+  getCategoryGroup,
   getMonthNumber,
+  isAccount,
 } from "@/lib/Types";
 import { validRule, validTransaction } from "@/lib/Validate";
 
@@ -39,7 +35,7 @@ interface TransactionRow {
   credit: number;
   merchant: string | null;
   category: string | null;
-  account: string;
+  account: Account;
   description: string;
   notes: string | null;
   tags: string | null;
@@ -61,16 +57,24 @@ function rowToTransaction(row: TransactionRow): Transaction {
     month: row.month,
     year: row.year,
     amount: row.amount,
-    credit: row.credit as Bool,
+    credit: row.credit,
     merchant: row.merchant,
     category: row.category,
-    account: row.account as Account,
+    account: row.account,
     description: row.description,
     notes: row.notes,
-    tags: row.tags ? JSON.parse(row.tags) : null,
-    skipped: row.skipped as Bool,
-    reviewed: row.reviewed as Bool,
+    tags: row.tags ? parseTags(row.tags) : null,
+    skipped: row.skipped,
+    reviewed: row.reviewed,
   };
+}
+
+// Tags are stored as a JSON array of strings.
+function parseTags(json: string): Array<string> {
+  const parsed: unknown = JSON.parse(json);
+  return Array.isArray(parsed)
+    ? parsed.filter((tag: unknown): tag is string => typeof tag === "string")
+    : [];
 }
 
 function rowToRule(row: RuleRow): Rule {
@@ -109,11 +113,11 @@ function errorMessage(error: unknown): string {
 // Merchants
 
 export const getMerchants = createServerFn({ method: "GET" }).handler(
-  async (): Promise<string[]> => {
+  async (): Promise<Array<string>> => {
     const result = await env.DB.prepare(
       "SELECT DISTINCT merchant FROM transactions WHERE merchant IS NOT NULL ORDER BY merchant",
-    ).all();
-    return result.results.map((row: Record<string, unknown>) => row.merchant as string);
+    ).all<{ merchant: string }>();
+    return result.results.map((row) => row.merchant);
   },
 );
 
@@ -128,10 +132,12 @@ export const getRule = createServerFn({ method: "GET" })
     return result ? rowToRule(result) : null;
   });
 
-export const getRules = createServerFn({ method: "GET" }).handler(async (): Promise<Rule[]> => {
-  const result = await env.DB.prepare("SELECT * FROM rules ORDER BY merchant").all<RuleRow>();
-  return result.results.map(rowToRule);
-});
+export const getRules = createServerFn({ method: "GET" }).handler(
+  async (): Promise<Array<Rule>> => {
+    const result = await env.DB.prepare("SELECT * FROM rules ORDER BY merchant").all<RuleRow>();
+    return result.results.map(rowToRule);
+  },
+);
 
 export const saveRule = createServerFn({ method: "POST" })
   .validator((rule: { merchant: string; category: string }) => rule)
@@ -164,9 +170,9 @@ export const deleteRule = createServerFn({ method: "POST" })
 
 export const getTransactions = createServerFn({ method: "GET" })
   .validator((filter: TransactionFilter) => filter)
-  .handler(async ({ data: filter }): Promise<Transaction[]> => {
-    const conditions: string[] = [];
-    const params: unknown[] = [];
+  .handler(async ({ data: filter }): Promise<Array<Transaction>> => {
+    const conditions: Array<string> = [];
+    const params: Array<unknown> = [];
 
     if (filter.month !== undefined) {
       conditions.push("month = ?");
@@ -204,8 +210,9 @@ export const getTransactions = createServerFn({ method: "GET" })
       .all<TransactionRow>();
     let transactions = result.results.map(rowToTransaction);
 
-    if (filter.tag) {
-      transactions = transactions.filter((t: Transaction) => t.tags?.includes(filter.tag!));
+    const tag = filter.tag;
+    if (tag) {
+      transactions = transactions.filter((t: Transaction) => t.tags?.includes(tag));
     }
 
     return transactions;
@@ -235,18 +242,29 @@ function buildMessage(
   skippedCount: number,
   processResult: { invalidCount: number; mergedCount: number },
 ): string {
-  const parts: string[] = [];
+  const parts: Array<string> = [];
   parts.push(`Imported ${savedCount} transactions`);
-  if (skippedCount > 0) parts.push(`${skippedCount} duplicates skipped`);
-  if (processResult.mergedCount > 0) parts.push(`${processResult.mergedCount} merged`);
-  if (processResult.invalidCount > 0) parts.push(`${processResult.invalidCount} invalid`);
+  if (skippedCount > 0) {
+    parts.push(`${skippedCount} duplicates skipped`);
+  }
+  if (processResult.mergedCount > 0) {
+    parts.push(`${processResult.mergedCount} merged`);
+  }
+  if (processResult.invalidCount > 0) {
+    parts.push(`${processResult.invalidCount} invalid`);
+  }
   return parts.join(", ");
 }
 
 export const importCSV = createServerFn({ method: "POST" })
-  .validator((input: { csv: string; account: string }) => input)
+  .validator((input: { csv: string; account: string }) => {
+    if (!isAccount(input.account)) {
+      throw new Error(`Unknown account: ${input.account}`);
+    }
+    return { csv: input.csv, account: input.account };
+  })
   .handler(async ({ data: { csv, account } }): Promise<string> => {
-    const processResult = process(csv, account as Account);
+    const processResult = process(csv, account);
 
     const invalid = processResult.transactions.filter((t) => !validTransaction(t));
     if (invalid.length > 0) {
@@ -403,13 +421,14 @@ export const getSummary = createServerFn({ method: "GET" })
       );
 
       const income = transactionsForMonth
-        .filter((t: Transaction) => Groups[t.category as Category] === Group.INCOME)
+        .filter((t: Transaction) => getCategoryGroup(t.category) === Group.INCOME)
         .reduce((acc: number, t: Transaction) => acc + t.amount, 0);
 
       const spending = transactionsForMonth
-        .filter((t: Transaction) =>
-          [Group.ESSENTIAL, Group.ELECTIVE].includes(Groups[t.category as Category]),
-        )
+        .filter((t: Transaction) => {
+          const group = getCategoryGroup(t.category);
+          return group === Group.ESSENTIAL || group === Group.ELECTIVE;
+        })
         .reduce((acc: number, t: Transaction) => acc + t.amount, 0);
 
       newItem.totals = {
@@ -448,6 +467,8 @@ function expectedBudget(total: number, group: Group): number {
       return total * 0.5;
     case Group.ELECTIVE:
       return total * 0.3;
+    case Group.INCOME:
+    case Group.INVESTMENT:
+      return 0;
   }
-  return 0;
 }

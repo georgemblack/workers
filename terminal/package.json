@@ -16,10 +16,11 @@
     "liquidjs": "^10.27.1"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "0.2.0",
     "@types/node": "^25.6.0",
     "cf": "1.0.0-rc.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@0.2.8",
-    "vite-plus": "0.2.8",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "vite-plus": "1.8.0",
     "wrangler": "^4.165.0"
   },
   "devEngines": {

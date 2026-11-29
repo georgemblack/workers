@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, expect, it } from "vitest";
-import { Store, type SQL } from "../src/store";
+import { Store } from "../src/store";
+import type { SQL } from "../src/store";
 import { registry } from "../src/modules";
 import { tasks } from "../src/modules/tasks";
 import { subtitle, view } from "../src/modules/tasks/view";
@@ -11,7 +12,7 @@ function openStore() {
   const db = new DatabaseSync(":memory:");
   const sql: SQL = {
     exec(query, ...bindings) {
-      let rows: any[] = [];
+      let rows: Array<any> = [];
       for (const statement of query.split(";").filter((p) => p.trim())) {
         const prepared = db.prepare(statement);
         rows = prepared.columns().length
@@ -97,7 +98,7 @@ function set(title: string, patch: Record<string, unknown>) {
   });
 }
 // Rows as nested titles, so expectations read like the dashboard.
-const titles = (rows: Row[]): unknown[] =>
+const titles = (rows: Array<Row>): Array<unknown> =>
   rows.map((r) =>
     r.children.length ? [r.title, titles(r.children)] : r.title,
   );
@@ -227,8 +228,8 @@ it("indexes areas and open tasks for the prompt", () => {
   task("Buy seeds", { parent: "Plan garden beds", priority: "high" });
   task("Fix bike", { status: "done" });
   const index = tasks.index(store, today) as {
-    areas: unknown[];
-    tasks: { title: string; parent: string | null; area: string | null }[];
+    areas: Array<unknown>;
+    tasks: Array<{ title: string; parent: string | null; area: string | null }>;
     truncated: boolean;
   };
   expect(index.areas).toEqual([

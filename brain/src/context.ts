@@ -1,9 +1,9 @@
 /** Keep a small core/recent context in the prompt; full records remain retrievable. */
 export function contextForPrompt(
   records: Array<{ id: string; title: string; body: string; core?: boolean }>,
-  budget = 16000,
+  budget = 16_000,
 ) {
-  const selected: unknown[] = [];
+  const selected: Array<unknown> = [];
   const omitted: Array<{ id: string; title: string }> = [];
   let remaining = budget - 2200;
   for (const record of [...records].sort(
@@ -19,8 +19,9 @@ export function contextForPrompt(
         record.title.length +
         30 <
       2000
-    )
+    ) {
       omitted.push({ id: record.id, title: record.title });
+    }
   }
   return {
     records: selected,

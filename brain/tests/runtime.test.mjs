@@ -5,8 +5,9 @@ let calls = 0;
 beforeAll(async () => {
   app = await createRuntime(({ input }) => {
     const serialized = JSON.stringify(input);
-    if (serialized.includes("Organize a personal dashboard"))
+    if (serialized.includes("Organize a personal dashboard")) {
       return reply(JSON.stringify({ groups: [] }));
+    }
     calls++;
     const matches = [...serialized.matchAll(/Message ID: ([a-zA-Z0-9_-]+)/g)];
     const source = matches.at(-1)?.[1];
@@ -16,8 +17,9 @@ beforeAll(async () => {
         (entry) =>
           entry.type === "function_call_output" && entry.call_id === call_id,
       )
-    )
+    ) {
       return reply("**Saved**");
+    }
     return completion([
       {
         type: "function_call",
@@ -39,7 +41,7 @@ beforeAll(async () => {
       },
     ]);
   });
-}, 30000);
+}, 30_000);
 afterAll(async () => {
   await app?.dispose();
 });
@@ -63,7 +65,7 @@ it("persists a real Pi tool mutation once, caches the reply, and serves side-eff
   ).toBe(false);
   expect((await app.json("/api/export")).tables.brain_changes).toHaveLength(1);
   expect((await app.json("/api/diagnostics")).captures.failed).toBe(0);
-}, 60000);
+}, 60_000);
 it("returns stable HTTP errors across RPC and removes obsolete mutation APIs", async () => {
   const send = (body) =>
     app.request("/api/messages", {
@@ -112,7 +114,9 @@ it("recovers a stored capture/submit gap after eviction without any chat-page po
   });
   // A valid retry starts lifecycle; the unsubmitted capture is discovered on startup.
   await app.send("runtime-one", "Buy diapers for the baby");
-  await new Promise((resolve) => setTimeout(resolve, 12000));
+  await new Promise((resolve) => {
+    setTimeout(resolve, 12_000);
+  });
   const exported = await app.json("/api/export");
   expect(
     exported.tables.brain_records.some((row) => row.id === "runtime-gap-task"),
@@ -123,4 +127,4 @@ it("recovers a stored capture/submit gap after eviction without any chat-page po
     ),
   ).toHaveLength(1);
   expect((await app.wait("runtime-gap")).result.status).toBe("done");
-}, 60000);
+}, 60_000);

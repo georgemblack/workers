@@ -1,18 +1,22 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, it, expect, beforeEach } from "vitest";
-import { Store, type SQL } from "../src/store";
-import { itemInput } from "../src/domain";
+import { Store } from "../src/store";
+import type { SQL } from "../src/store";
 let store: Store;
 beforeEach(() => {
   const db = new DatabaseSync(":memory:");
   const sql: SQL = {
     exec(query, ...bindings) {
-      let rows: Record<string, unknown>[] = [];
-      if (query.includes("CREATE TABLE")) db.exec(query);
-      else {
+      let rows: Array<Record<string, unknown>> = [];
+      if (query.includes("CREATE TABLE")) {
+        db.exec(query);
+      } else {
         const statement = db.prepare(query);
-        if (statement.columns().length) rows = statement.all(...bindings);
-        else statement.run(...bindings);
+        if (statement.columns().length) {
+          rows = statement.all(...bindings);
+        } else {
+          statement.run(...bindings);
+        }
       }
       return {
         toArray: () => rows,
@@ -26,9 +30,9 @@ beforeEach(() => {
       const result = fn();
       db.exec("COMMIT");
       return result;
-    } catch (e) {
+    } catch (error) {
       db.exec("ROLLBACK");
-      throw e;
+      throw error;
     }
   });
   store.capture("message-1", "Buy diapers for the baby", "api");
@@ -48,33 +52,32 @@ const save = (
     mutation_id,
     intent: expected_version ? "update" : "create",
   });
+function prepareConversation(status = "terminal") {
+  store.sql.exec(`CREATE TABLE pi_entries (id INTEGER PRIMARY KEY, record TEXT);
+    CREATE TABLE pi_conversations (id INTEGER PRIMARY KEY);
+    CREATE TABLE pi_submissions (id INTEGER PRIMARY KEY, status TEXT);
+    CREATE TABLE pi_tasks (id INTEGER PRIMARY KEY, status TEXT);
+    CREATE TABLE pi_documents (id INTEGER PRIMARY KEY);
+    CREATE TABLE pi_document_revisions (id INTEGER PRIMARY KEY);
+    CREATE TABLE pi_record_ids (id INTEGER PRIMARY KEY);
+    CREATE TABLE pi_durable_metadata (next_id INTEGER);
+    INSERT INTO pi_entries VALUES (1, 'old conversation');
+    INSERT INTO pi_conversations VALUES (1);
+    INSERT INTO pi_documents VALUES (1);
+    INSERT INTO pi_document_revisions VALUES (1);
+    INSERT INTO pi_record_ids VALUES (1);
+    INSERT INTO pi_durable_metadata VALUES (100);
+    INSERT INTO brain_maintenance VALUES ('clear_conversation');`);
+  store.sql.exec("INSERT INTO pi_tasks VALUES (1, ?)", status);
+  store.sql.exec(
+    "INSERT INTO pi_submissions VALUES (1, ?)",
+    status === "terminal" ? "done" : "placed",
+  );
+}
+function reopen() {
+  store = new Store(store.sql, store.transaction);
+}
 describe("conversation cleanup", () => {
-  function prepareConversation(status = "terminal") {
-    store.sql
-      .exec(`CREATE TABLE pi_entries (id INTEGER PRIMARY KEY, record TEXT);
-      CREATE TABLE pi_conversations (id INTEGER PRIMARY KEY);
-      CREATE TABLE pi_submissions (id INTEGER PRIMARY KEY, status TEXT);
-      CREATE TABLE pi_tasks (id INTEGER PRIMARY KEY, status TEXT);
-      CREATE TABLE pi_documents (id INTEGER PRIMARY KEY);
-      CREATE TABLE pi_document_revisions (id INTEGER PRIMARY KEY);
-      CREATE TABLE pi_record_ids (id INTEGER PRIMARY KEY);
-      CREATE TABLE pi_durable_metadata (next_id INTEGER);
-      INSERT INTO pi_entries VALUES (1, 'old conversation');
-      INSERT INTO pi_conversations VALUES (1);
-      INSERT INTO pi_documents VALUES (1);
-      INSERT INTO pi_document_revisions VALUES (1);
-      INSERT INTO pi_record_ids VALUES (1);
-      INSERT INTO pi_durable_metadata VALUES (100);
-      INSERT INTO brain_maintenance VALUES ('clear_conversation');`);
-    store.sql.exec("INSERT INTO pi_tasks VALUES (1, ?)", status);
-    store.sql.exec(
-      "INSERT INTO pi_submissions VALUES (1, ?)",
-      status === "terminal" ? "done" : "placed",
-    );
-  }
-  function reopen() {
-    store = new Store(store.sql, store.transaction);
-  }
   it("deletes the conversation while preserving records, audit evidence, search, and future chat", () => {
     save("supplies", { title: "Buy diapers" });
     const original = store.get("supplies");
@@ -169,7 +172,7 @@ describe("durable personal records", () => {
     expect(() =>
       save("car", { title: "Car payment", status: "open" }, 1, "stale"),
     ).toThrow("Version conflict");
-    expect(store.get("car").status).toBe("done");
+    expect(store.get("car")).toMatchObject({ status: "done" });
     expect(
       store.sql
         .exec("SELECT * FROM brain_changes WHERE record_id = 'car'")
@@ -188,7 +191,7 @@ describe("durable personal records", () => {
     expect(() =>
       save("bad", { title: "Bad", context_ids: ["missing"] }),
     ).toThrow("Unknown context");
-    expect(store.get("parent").parent_id).toBeNull();
+    expect(store.get("parent")).toMatchObject({ parent_id: null });
   });
   it("deduplicates capture retries and rejects reused IDs with different contents", () => {
     store.capture("message-1", "Buy diapers for the baby", "api");

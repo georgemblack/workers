@@ -8,8 +8,9 @@
     "typegen": "wrangler types"
   },
   "devDependencies": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@0.2.8",
-    "vite-plus": "0.2.8",
+    "@cloudflare/oxlint-config": "0.2.0",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "vite-plus": "1.8.0",
     "wrangler": "^4.87.0"
   },
   "devEngines": {

@@ -2,7 +2,7 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { Context } from "hono";
 import { SESSION_TTL_SECONDS } from "./constants";
 import { getSessionsValidAfter } from "./storage";
-import { base64urlDecode, base64urlEncode, constantTimeEqual } from "./util";
+import { base64urlDecode, base64urlEncode, constantTimeEqual, parseOwnJson } from "./util";
 
 // The "__Host-" prefix tells the browser to only accept these cookies over HTTPS
 // from this exact domain, so other george.black sites can't set or overwrite them.
@@ -50,14 +50,20 @@ export async function decodeSigned<T = unknown>(
   secret: string,
   token: string | undefined,
 ): Promise<T | null> {
-  if (!token) return null;
+  if (!token) {
+    return null;
+  }
   const [payload, sig] = token.split(".");
-  if (!payload || !sig) return null;
+  if (!payload || !sig) {
+    return null;
+  }
   const expected = await sign(secret, payload);
-  if (!constantTimeEqual(expected, sig)) return null;
+  if (!constantTimeEqual(expected, sig)) {
+    return null;
+  }
   try {
     const json = new TextDecoder().decode(base64urlDecode(payload));
-    return JSON.parse(json) as T;
+    return parseOwnJson<T>(json);
   } catch {
     return null;
   }
@@ -94,10 +100,16 @@ export async function getSession(
 ): Promise<SessionData | null> {
   const token = getCookie(c, SESSION_COOKIE);
   const data = await decodeSigned<SessionData>(c.env.SESSION_SECRET, token);
-  if (!data) return null;
-  if (data.exp < Math.floor(Date.now() / 1000)) return null;
+  if (!data) {
+    return null;
+  }
+  if (data.exp < Math.floor(Date.now() / 1000)) {
+    return null;
+  }
   // Ended by "sign out everywhere".
-  if (data.iat < (await getSessionsValidAfter(c.env.DB))) return null;
+  if (data.iat < (await getSessionsValidAfter(c.env.DB))) {
+    return null;
+  }
   return data;
 }
 

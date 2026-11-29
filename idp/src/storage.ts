@@ -1,12 +1,12 @@
 import { AUDIT_LOG_RETENTION_SECONDS } from "./constants";
-import { base64urlEncode, sha256 } from "./util";
+import { base64urlEncode, parseOwnJson, sha256 } from "./util";
 
 export interface Client {
   client_id: string;
   client_secret_hash: string | null;
   name: string;
-  redirect_uris: string[];
-  post_logout_redirect_uris: string[];
+  redirect_uris: Array<string>;
+  post_logout_redirect_uris: Array<string>;
   token_endpoint_auth_method: "client_secret_basic" | "client_secret_post" | "none";
   // Null for clients created before emails were stored per client.
   email: string | null;
@@ -19,7 +19,7 @@ interface ClientRow {
   name: string;
   redirect_uris: string;
   post_logout_redirect_uris: string;
-  token_endpoint_auth_method: string;
+  token_endpoint_auth_method: Client["token_endpoint_auth_method"];
   email: string | null;
   created_at: string;
 }
@@ -29,10 +29,9 @@ function rowToClient(row: ClientRow): Client {
     client_id: row.client_id,
     client_secret_hash: row.client_secret_hash,
     name: row.name,
-    redirect_uris: JSON.parse(row.redirect_uris),
-    post_logout_redirect_uris: JSON.parse(row.post_logout_redirect_uris),
-    token_endpoint_auth_method:
-      row.token_endpoint_auth_method as Client["token_endpoint_auth_method"],
+    redirect_uris: parseOwnJson<Array<string>>(row.redirect_uris),
+    post_logout_redirect_uris: parseOwnJson<Array<string>>(row.post_logout_redirect_uris),
+    token_endpoint_auth_method: row.token_endpoint_auth_method,
     email: row.email,
     created_at: row.created_at,
   };
@@ -46,7 +45,7 @@ export async function getClient(db: D1Database, clientId: string): Promise<Clien
   return row ? rowToClient(row) : null;
 }
 
-export async function listClients(db: D1Database): Promise<Client[]> {
+export async function listClients(db: D1Database): Promise<Array<Client>> {
   const { results } = await db
     .prepare("SELECT * FROM clients ORDER BY created_at DESC")
     .all<ClientRow>();
@@ -59,8 +58,8 @@ export async function createClient(
     client_id: string;
     client_secret_hash: string | null;
     name: string;
-    redirect_uris: string[];
-    post_logout_redirect_uris: string[];
+    redirect_uris: Array<string>;
+    post_logout_redirect_uris: Array<string>;
     token_endpoint_auth_method: Client["token_endpoint_auth_method"];
     email: string;
   },
@@ -90,11 +89,21 @@ export async function hashSecret(secret: string): Promise<string> {
   return base64urlEncode(await sha256(secret));
 }
 
+// The ways a browser can reach a passkey, as WebAuthn names them.
+export type AuthenticatorTransportFuture =
+  | "ble"
+  | "cable"
+  | "hybrid"
+  | "internal"
+  | "nfc"
+  | "smart-card"
+  | "usb";
+
 export interface CredentialRecord {
   credential_id: string;
-  public_key: Uint8Array;
+  public_key: Uint8Array<ArrayBuffer>;
   counter: number;
-  transports: string[];
+  transports: Array<AuthenticatorTransportFuture>;
   device_type: string;
   backed_up: boolean;
   label: string | null;
@@ -115,12 +124,11 @@ interface CredentialRow {
 }
 
 function rowToCredential(row: CredentialRow): CredentialRecord {
-  const pk = row.public_key instanceof Uint8Array ? row.public_key : new Uint8Array(row.public_key);
   return {
     credential_id: row.credential_id,
-    public_key: pk,
+    public_key: new Uint8Array(row.public_key),
     counter: row.counter,
-    transports: JSON.parse(row.transports),
+    transports: parseOwnJson<Array<AuthenticatorTransportFuture>>(row.transports),
     device_type: row.device_type,
     backed_up: row.backed_up === 1,
     label: row.label,
@@ -129,7 +137,7 @@ function rowToCredential(row: CredentialRow): CredentialRecord {
   };
 }
 
-export async function listCredentials(db: D1Database): Promise<CredentialRecord[]> {
+export async function listCredentials(db: D1Database): Promise<Array<CredentialRecord>> {
   const { results } = await db
     .prepare("SELECT * FROM credentials ORDER BY created_at DESC")
     .all<CredentialRow>();
@@ -227,8 +235,10 @@ export async function consumeAuthCode(
     .prepare("DELETE FROM auth_codes WHERE code = ? AND expires_at > ? RETURNING payload")
     .bind(code, now)
     .first<{ payload: string }>();
-  if (!row) return null;
-  return JSON.parse(row.payload) as AuthCodeRecord;
+  if (!row) {
+    return null;
+  }
+  return parseOwnJson<AuthCodeRecord>(row.payload);
 }
 
 export interface RefreshTokenRecord {
@@ -265,8 +275,10 @@ export async function consumeRefreshToken(
     .prepare("DELETE FROM refresh_tokens WHERE token = ? AND expires_at > ? RETURNING payload")
     .bind(token, now)
     .first<{ payload: string }>();
-  if (!row) return null;
-  return JSON.parse(row.payload) as RefreshTokenRecord;
+  if (!row) {
+    return null;
+  }
+  return parseOwnJson<RefreshTokenRecord>(row.payload);
 }
 
 export async function putWebauthnChallenge(
@@ -378,7 +390,7 @@ export async function insertAuditEntry(
 export async function listAuditEntries(
   db: D1Database,
   { event, before, limit }: { event: string | null; before: number | null; limit: number },
-): Promise<AuditEntry[]> {
+): Promise<Array<AuditEntry>> {
   const { results } = await db
     .prepare(
       `SELECT * FROM audit_log

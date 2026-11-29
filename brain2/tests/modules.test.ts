@@ -2,17 +2,19 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { validateToolArguments } from "@earendil-works/pi-ai";
-import { Store, type SQL } from "../src/store";
+import { Store } from "../src/store";
+import type { SQL } from "../src/store";
 import { createRegistry, modules, registry } from "../src/modules";
 import type { Module } from "../src/modules/types";
-import { toolsFor, type ToolContext } from "../src/tools";
+import { toolsFor } from "../src/tools";
+import type { ToolContext } from "../src/tools";
 import { localTime, sections } from "../src/prompt";
 
 function openStore(reg = registry) {
   const db = new DatabaseSync(":memory:");
   const sql: SQL = {
     exec(query, ...bindings) {
-      let rows: any[] = [];
+      let rows: Array<any> = [];
       for (const statement of query.split(";").filter((p) => p.trim())) {
         const prepared = db.prepare(statement);
         rows = prepared.columns().length
@@ -143,7 +145,7 @@ it("lets the model clear nullable fields and has Pi reject wrong types", () => {
 it("keeps the assembled prompt under 40,000 characters with 300 notes", async () => {
   const store = openStore();
   store.capture("m1", { text: "Renew passport", source: "chat", refs: [] });
-  for (let i = 0; i < 300; i++)
+  for (let i = 0; i < 300; i++) {
     store.saveNode({
       intent: "create",
       type: "note",
@@ -155,11 +157,10 @@ it("keeps the assembled prompt under 40,000 characters with 300 notes", async ()
       sourceId: "m1",
       mutationId: `m-${i}`,
     });
-  const rendered = await Promise.all(
-    sections(store, modules, { TIMEZONE: "America/Chicago" }).map((s) =>
-      s.render(),
-    ),
-  );
+  }
+  const rendered = sections(store, modules, {
+    TIMEZONE: "America/Chicago",
+  }).map((s) => s.render());
   const text = rendered.join("\n");
   expect(text).toContain("Today: ");
   expect(text).toContain("(empty)");

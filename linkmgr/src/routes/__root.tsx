@@ -8,6 +8,8 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       {
+        // HTML expects "utf-8" here, not the "utf8" spelling the linter prefers.
+        // oxlint-disable-next-line unicorn/text-encoding-identifier-case
         charSet: "utf-8",
       },
       {

@@ -1,6 +1,11 @@
 import { useState } from "preact/hooks";
 
-type Result = { ok: boolean; nodes: number; entries: number; errors: string[] };
+type Result = {
+  ok: boolean;
+  nodes: number;
+  entries: number;
+  errors: Array<string>;
+};
 
 /** One-time page for importing data from brain (plan 07). Check first, then import. */
 export function ImportPage() {
@@ -10,6 +15,9 @@ export function ImportPage() {
   const [busy, setBusy] = useState(false);
 
   const run = async (dryRun: boolean) => {
+    if (text === null) {
+      return;
+    }
     setBusy(true);
     try {
       const response = await fetch(
@@ -17,20 +25,30 @@ export function ImportPage() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: text!,
+          body: text,
         },
       );
+      // The import endpoint answers with a Result, and so does this fallback.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       const result = (await response.json().catch(() => ({
         ok: false,
         nodes: 0,
         entries: 0,
         errors: [`Request failed (${response.status})`],
       }))) as Result;
-      if (dryRun) setChecked(result);
-      else setDone(result);
+      if (dryRun) {
+        setChecked(result);
+      } else {
+        setDone(result);
+      }
     } finally {
       setBusy(false);
     }
+  };
+  const choose = async (file: File | undefined) => {
+    setChecked(null);
+    setDone(null);
+    setText(file ? await file.text() : null);
   };
   const show = (result: Result) =>
     result.ok ? (
@@ -52,20 +70,20 @@ export function ImportPage() {
         type="file"
         accept="application/json"
         aria-label="Import file"
-        onChange={async (e) => {
-          const file = (e.target as HTMLInputElement).files?.[0];
-          setChecked(null);
-          setDone(null);
-          setText(file ? await file.text() : null);
-        }}
+        onChange={(e) => void choose(e.currentTarget.files?.[0])}
       />
       <div class="actions">
-        <button disabled={!text || busy} onClick={() => run(true)}>
+        <button
+          type="button"
+          disabled={!text || busy}
+          onClick={() => void run(true)}
+        >
           Check
         </button>
         <button
+          type="button"
           disabled={!checked?.ok || !!done || busy}
-          onClick={() => run(false)}
+          onClick={() => void run(false)}
         >
           Import
         </button>

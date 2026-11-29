@@ -1,7 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { Store, type SQL } from "../src/store";
+import { Store } from "../src/store";
+import type { SQL } from "../src/store";
 import type { NodeType, TypeRegistry } from "../src/modules/types";
 import type { EntryRecord, ImportFile } from "../src/shared/contracts";
 
@@ -21,7 +22,9 @@ const types: Record<string, NodeType> = {
     },
     describe: "A to-do.",
     validate(node) {
-      if (node.title === "Forbidden") throw new Error("Not allowed");
+      if (node.title === "Forbidden") {
+        throw new Error("Not allowed");
+      }
     },
   },
   area: {
@@ -41,7 +44,7 @@ const types: Record<string, NodeType> = {
       spouse_of: { to: ["person"], many: false },
     },
     describe: "A person.",
-    searchText: (node) => (node.props.aliases as string[]).join(" "),
+    searchText: (node) => (node.props.aliases as Array<string>).join(" "),
   },
   group: {
     props: z.object({ kind: z.string().default("household") }),
@@ -63,7 +66,7 @@ function open(db = new DatabaseSync(":memory:")) {
   const sql: SQL = {
     exec(query, ...bindings) {
       const statements = query.split(";").filter((part) => part.trim());
-      let rows: any[] = [];
+      let rows: Array<any> = [];
       for (const statement of statements) {
         const prepared = db.prepare(statement);
         rows = prepared.columns().length
@@ -102,7 +105,7 @@ beforeEach(() => {
 const create = (
   type: string,
   patch: Record<string, unknown>,
-  links?: Record<string, string[]>,
+  links?: Record<string, Array<string>>,
 ) =>
   store.saveNode({
     intent: "create",
@@ -118,7 +121,7 @@ const update = (
   type: string,
   version: number,
   patch: Record<string, unknown>,
-  links?: Record<string, string[]>,
+  links?: Record<string, Array<string>>,
 ) =>
   store.saveNode({
     intent: "update",
@@ -130,7 +133,7 @@ const update = (
     sourceId: "m1",
     mutationId: `mut-${++mutation}`,
   });
-const addEntry = (nodeIds: string[], text: string, occurredOn?: string) =>
+const addEntry = (nodeIds: Array<string>, text: string, occurredOn?: string) =>
   store.saveEntry({
     intent: "create",
     nodeIds,

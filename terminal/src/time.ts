@@ -16,7 +16,9 @@ function centralDay(ms: number): string {
 // "Today" when the moment is on the current Central day, otherwise the weekday
 // name (e.g. "Monday").
 export function centralStartDay(ms: number, now: number = Date.now()): string {
-  if (centralDay(ms) === centralDay(now)) return "Today";
+  if (centralDay(ms) === centralDay(now)) {
+    return "Today";
+  }
   return new Intl.DateTimeFormat("en-US", {
     timeZone: CENTRAL_TIME_ZONE,
     weekday: "long",

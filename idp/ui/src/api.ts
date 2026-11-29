@@ -1,8 +1,7 @@
-import {
-  startAuthentication,
-  startRegistration,
-  type PublicKeyCredentialCreationOptionsJSON,
-  type PublicKeyCredentialRequestOptionsJSON,
+import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
+import type {
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
 
 // Thin wrappers around the worker's JSON API. All of the real security checks
@@ -16,8 +15,8 @@ export interface AuthState {
 export interface Client {
   client_id: string;
   name: string;
-  redirect_uris: string[];
-  post_logout_redirect_uris: string[];
+  redirect_uris: Array<string>;
+  post_logout_redirect_uris: Array<string>;
   token_endpoint_auth_method: string;
   email: string | null;
   created_at: string;
@@ -27,8 +26,8 @@ export interface Client {
 interface NewClient {
   name: string;
   email: string;
-  redirect_uris: string[];
-  post_logout_redirect_uris: string[];
+  redirect_uris: Array<string>;
+  post_logout_redirect_uris: Array<string>;
   token_endpoint_auth_method: string;
 }
 
@@ -76,17 +75,24 @@ export type ActivityEntry = ActivityEvent & {
 };
 
 // Turns the API's error codes into something readable.
-const ERROR_MESSAGES: Record<string, string> = {
-  registration_closed:
+const ERROR_MESSAGES = new Map([
+  [
+    "registration_closed",
     "Passkey registration is closed. Run `pnpm run registration:open` and try again.",
-  unauthorized: "You're signed out. Sign in and try again.",
-  bootstrap_required: "The bootstrap secret is missing or wrong.",
-  no_credentials_registered: "No passkeys are registered yet.",
-  cannot_delete_last_credential: "You can't delete your only passkey.",
-  challenge_expired: "That took too long. Try again.",
-  passkey_verification_failed: "That passkey couldn't be verified. Try again.",
-  server_error: "Something went wrong. Try again.",
-};
+  ],
+  ["unauthorized", "You're signed out. Sign in and try again."],
+  ["bootstrap_required", "The bootstrap secret is missing or wrong."],
+  ["no_credentials_registered", "No passkeys are registered yet."],
+  ["cannot_delete_last_credential", "You can't delete your only passkey."],
+  ["challenge_expired", "That took too long. Try again."],
+  ["passkey_verification_failed", "That passkey couldn't be verified. Try again."],
+  ["server_error", "Something went wrong. Try again."],
+]);
+
+// The message to show for a caught error.
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 // An error from the API. `status` is the HTTP status, so callers can tell
 // "signed out" (401) apart from other failures.
@@ -101,11 +107,14 @@ export class ApiError extends Error {
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
-  const body = await response.json().catch(() => ({}));
+  const body: unknown = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const code = typeof body.error === "string" ? body.error : `HTTP ${response.status}`;
-    throw new ApiError(ERROR_MESSAGES[code] ?? code, response.status);
+    const error = typeof body === "object" && body !== null && "error" in body ? body.error : null;
+    const code = typeof error === "string" ? error : `HTTP ${response.status}`;
+    throw new ApiError(ERROR_MESSAGES.get(code) ?? code, response.status);
   }
+  // The API is this same worker, so a successful response has the shape the caller expects.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return body as T;
 }
 
@@ -120,7 +129,7 @@ function postJson<T>(url: string, data?: unknown, headers: Record<string, string
 export const getAuthState = () => request<AuthState>("/api/auth/state");
 
 export const listClients = () =>
-  request<{ clients: Client[]; default_email: string }>("/api/admin/clients");
+  request<{ clients: Array<Client>; default_email: string }>("/api/admin/clients");
 
 export const createClient = (client: NewClient) =>
   postJson<CreatedClient>("/api/admin/clients", client);
@@ -140,14 +149,19 @@ export function listActivity({
   before: number | null;
 }) {
   const params = new URLSearchParams();
-  if (event) params.set("event", event);
-  if (before !== null) params.set("before", String(before));
-  return request<{ entries: ActivityEntry[]; next: number | null }>(
+  if (event) {
+    params.set("event", event);
+  }
+  if (before !== null) {
+    params.set("before", String(before));
+  }
+  return request<{ entries: Array<ActivityEntry>; next: number | null }>(
     `/api/admin/activity?${params.toString()}`,
   );
 }
 
-export const listCredentials = () => request<{ credentials: Credential[] }>("/api/credentials");
+export const listCredentials = () =>
+  request<{ credentials: Array<Credential> }>("/api/credentials");
 
 export const deleteCredential = (id: string) =>
   request(`/api/credentials/${encodeURIComponent(id)}`, { method: "DELETE" });

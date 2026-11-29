@@ -11,7 +11,7 @@ beforeAll(async () => {
     ];
     return reply("**Echo:** " + (texts.at(-1)?.[1] ?? "nothing"));
   });
-}, 30000);
+}, 30_000);
 afterAll(async () => {
   await app?.dispose();
 });
@@ -22,7 +22,9 @@ it("replies to a message once and serves side-effect-free reads", async () => {
     "<strong>Echo:</strong> Renew passport",
   );
   const count = calls;
-  for (let i = 0; i < 3; i++) await app.json("/api/state");
+  for (let i = 0; i < 3; i++) {
+    await app.json("/api/state");
+  }
   expect(calls).toBe(count);
   expect((await app.send("runtime-one", "Renew passport")).accepted).toBe(
     false,
@@ -31,7 +33,7 @@ it("replies to a message once and serves side-effect-free reads", async () => {
   const diagnostics = await app.json("/api/diagnostics");
   expect(diagnostics.captures.failed).toBe(0);
   expect(diagnostics.rev).toBeGreaterThan(0);
-}, 60000);
+}, 60_000);
 it("returns stable HTTP errors and requires Access off localhost", async () => {
   const send = (body) =>
     app.request("/api/messages", {
@@ -80,10 +82,10 @@ it("recovers a stored message that was never submitted, after eviction", async (
   });
   // Any request wakes the object; startup finds the unsubmitted message.
   await app.send("runtime-one", "Renew passport");
-  expect((await app.wait("runtime-gap", 30000)).reply_html).toContain(
+  expect((await app.wait("runtime-gap", 30_000)).reply_html).toContain(
     "Fix bike",
   );
-}, 60000);
+}, 60_000);
 
 it("serves the app without inline code, behind Access, with a strict CSP", async () => {
   const page = await app.request("/");
@@ -99,7 +101,7 @@ it("serves the app without inline code, behind Access, with a strict CSP", async
   const css = await app.request("/app.css");
   expect(css.headers.get("Content-Type")).toContain("text/css");
   expect(await css.text()).toContain("--accent");
-  for (const path of ["/", "/app.js", "/app.css"])
+  for (const path of ["/", "/app.js", "/app.css"]) {
     expect(
       (
         await app.runtime.dispatchFetch(
@@ -107,5 +109,6 @@ it("serves the app without inline code, behind Access, with a strict CSP", async
         )
       ).status,
     ).toBe(403);
+  }
   expect((await app.request("/api/chat")).status).toBe(404);
 });

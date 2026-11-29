@@ -19,19 +19,52 @@ export type Email = {
   body: string;
 };
 
-function headers(env: CloudflareBindings): Record<string, string> {
+// JMAP responses, trimmed to the fields this file reads.
+type JmapSession = {
+  primaryAccounts: Partial<Record<string, string>>;
+  apiUrl: string;
+};
+
+type MailboxGetResult = {
+  list: Array<{ id: string; name: string; role: string | null }>;
+};
+
+type EmailGetResult = {
+  list: Array<{
+    id: string;
+    subject?: string | null;
+    from?: Array<{ name?: string | null; email?: string | null }> | null;
+    textBody?: Array<{ partId?: string | null }> | null;
+    bodyValues?: Partial<Record<string, { value?: string }>> | null;
+  }>;
+};
+
+type EmailSetResult = {
+  notUpdated?: Partial<Record<string, { type: string; description?: string }>> | null;
+};
+
+// Any value that can be sent as JSON.
+type Json = string | number | boolean | null | Array<Json> | { [key: string]: Json };
+
+// The raw response for each method call: its name, its result, and its call ID.
+type MethodResponses<Results extends Array<unknown>> = {
+  [K in keyof Results]: [name: string, result: Results[K], callId: string];
+};
+
+function headers(env: CloudflareBindings) {
   return {
     "Content-Type": "application/json",
     Authorization: `Bearer ${env.FASTMAIL_API_KEY}`,
   };
 }
 
-// Sends a batch of JMAP method calls and returns each call's result, in order.
-async function call(
+// Sends a batch of JMAP method calls and returns each call's response, in order.
+// `Results` lists the result shape expected from each call.
+async function call<Results extends Array<unknown>>(
   env: CloudflareBindings,
   config: Pick<FastmailConfig, "apiUrl">,
-  methodCalls: [string, Record<string, unknown>][],
-): Promise<any[]> {
+  methodCalls: Array<[string, { [key: string]: Json }]>,
+): Promise<MethodResponses<Results>> {
   const res = await fetch(config.apiUrl, {
     method: "POST",
     headers: headers(env),
@@ -40,15 +73,19 @@ async function call(
       methodCalls: methodCalls.map(([name, args], i) => [name, args, String(i)]),
     }),
   });
-  if (!res.ok) throw new Error(`JMAP request failed: ${res.status}`);
-  const data = (await res.json()) as { methodResponses: [string, any, string][] };
-  return data.methodResponses.map(([, result]) => result);
+  if (!res.ok) {
+    throw new Error(`JMAP request failed: ${res.status}`);
+  }
+  const data = await res.json<{ methodResponses: MethodResponses<Results> }>();
+  return data.methodResponses;
 }
 
 // Returns the account and mailbox IDs, from the cache when possible.
 export async function getConfig(env: CloudflareBindings): Promise<FastmailConfig> {
   const cached = await getCachedConfig<FastmailConfig>(env);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const config = await discoverConfig(env);
   await setCachedConfig(env, config);
   return config;
@@ -59,18 +96,24 @@ export const forgetConfig = clearCachedConfig;
 
 async function discoverConfig(env: CloudflareBindings): Promise<FastmailConfig> {
   const res = await fetch(SESSION_URL, { headers: headers(env) });
-  if (!res.ok) throw new Error(`Session discovery failed: ${res.status}`);
-  const session = (await res.json()) as any;
-  const accountId: string = session.primaryAccounts["urn:ietf:params:jmap:mail"];
-  const apiUrl: string = session.apiUrl;
+  if (!res.ok) {
+    throw new Error(`Session discovery failed: ${res.status}`);
+  }
+  const session = await res.json<JmapSession>();
+  const accountId = session.primaryAccounts["urn:ietf:params:jmap:mail"];
+  if (!accountId) {
+    throw new Error("Session has no mail account");
+  }
+  const apiUrl = session.apiUrl;
 
-  const [{ list }] = await call(env, { apiUrl }, [
+  const [[, { list: mailboxes }]] = await call<[MailboxGetResult]>(env, { apiUrl }, [
     ["Mailbox/get", { accountId, ids: null, properties: ["id", "name", "role"] }],
   ]);
-  const mailboxes = list as { id: string; name: string; role: string | null }[];
   const find = (description: string, match: (m: (typeof mailboxes)[number]) => boolean) => {
     const mailbox = mailboxes.find(match);
-    if (!mailbox) throw new Error(`Mailbox not found: ${description}`);
+    if (!mailbox) {
+      throw new Error(`Mailbox not found: ${description}`);
+    }
     return mailbox.id;
   };
 
@@ -88,8 +131,8 @@ async function discoverConfig(env: CloudflareBindings): Promise<FastmailConfig> 
 export async function getUnreadInboxEmails(
   env: CloudflareBindings,
   config: FastmailConfig,
-): Promise<Email[]> {
-  const [, { list }] = await call(env, config, [
+): Promise<Array<Email>> {
+  const [, [, { list }]] = await call<[unknown, EmailGetResult]>(env, config, [
     [
       "Email/query",
       {
@@ -108,12 +151,12 @@ export async function getUnreadInboxEmails(
     ],
   ]);
 
-  return (list as any[]).map((email) => {
+  return list.map((email) => {
     const sender = email.from?.[0];
     const partId = email.textBody?.[0]?.partId;
     return {
       id: email.id,
-      from: sender?.name ? `${sender.name} <${sender.email}>` : sender?.email || "Unknown",
+      from: sender?.name ? `${sender.name} <${sender.email ?? ""}>` : sender?.email || "Unknown",
       subject: email.subject || "No subject",
       body: (partId && email.bodyValues?.[partId]?.value) || "",
     };
@@ -126,7 +169,7 @@ export async function moveAndMarkRead(
   emailId: string,
   mailbox: Mailbox | "inbox",
 ): Promise<void> {
-  const [{ notUpdated }] = await call(env, config, [
+  const [[, { notUpdated }]] = await call<[EmailSetResult]>(env, config, [
     [
       "Email/set",
       {

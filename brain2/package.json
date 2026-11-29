@@ -9,7 +9,8 @@
     "deploy": "pnpm run build:client && cf deploy",
     "dryrun": "pnpm run build:client && cf deploy --dry-run",
     "typegen": "cf workers types",
-    "check": "pnpm run build:client && tsc --noEmit",
+    "check": "pnpm run build:client && tsc --noEmit && oxlint",
+    "lint": "oxlint",
     "test": "pnpm run build:client && vitest run",
     "format": "prettier --write src tests scripts cloudflare.config.ts tsconfig.json package.json README.md AGENTS.md",
     "test:agent": "node --experimental-strip-types scripts/evaluate-agent.mjs"
@@ -24,13 +25,16 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "0.2.0",
     "@cloudflare/workers-types": "latest",
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^26.6.6",
     "cf": "1.0.0-rc.2",
     "esbuild": "0.28.2",
     "miniflare": "5.20261019.1-beta",
+    "oxlint": "1.95.0",
     "prettier": "^3.9.10",
+    "tsrs": "7.1.0-beta.tsrs5",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5",
     "wrangler": "^4.165.0"

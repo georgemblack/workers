@@ -10,7 +10,14 @@ function AccountFilter({
   onSelect: (account: Account | "Any") => void;
 }) {
   return (
-    <Select value={value as string} onValueChange={(v) => onSelect(v as Account | "Any")}>
+    <Select<Account | "Any">
+      value={value}
+      onValueChange={(v) => {
+        if (v !== null) {
+          onSelect(v);
+        }
+      }}
+    >
       <Select.Option value="Any">Any</Select.Option>
       {Object.values(Account).map((account) => (
         <Select.Option key={account} value={account}>

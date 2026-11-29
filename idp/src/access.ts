@@ -25,15 +25,19 @@ const accessKeys = createRemoteJWKSet(new URL(`${ACCESS_TEAM_DOMAIN}/cdn-cgi/acc
 // Access matches paths without regard to case, so this does too. Also covers
 // anything under each path, like /api/admin/clients.
 function isProtected(path: string): boolean {
-  const p = path.toLowerCase().replace(/\/{2,}/g, "/");
+  const p = path.toLowerCase().replaceAll(/\/{2,}/g, "/");
   return PROTECTED_PATHS.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
 }
 
 export const requireAccess: MiddlewareHandler<{ Bindings: Cloudflare.Env }> = async (c, next) => {
-  if (!isProtected(c.req.path)) return next();
+  if (!isProtected(c.req.path)) {
+    return next();
+  }
 
   const token = c.req.header("cf-access-jwt-assertion");
-  if (!token) return c.text("Forbidden", 403);
+  if (!token) {
+    return c.text("Forbidden", 403);
+  }
   try {
     await jwtVerify(token, accessKeys, {
       issuer: ACCESS_TEAM_DOMAIN,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import Autosuggest from "@/components/Autosuggest";
 import { Category, CategoryNames, getProperCategory } from "@/lib/Types";
@@ -18,18 +18,22 @@ function CategoryField({
 
     // If the current user input matches a category, find 'proper' category and send to parent.
     const proper = getProperCategory(selected);
-    if (proper) onSelect(proper);
+    if (proper) {
+      onSelect(proper);
+    }
   };
 
-  useEffect(() => {
-    if (value) setInput(CategoryNames[value]);
-    if (value === null) setInput("");
-  }, [value]);
+  // When the parent changes the value, show the new category's name.
+  const [previousValue, setPreviousValue] = useState(value);
+  if (value !== previousValue) {
+    setPreviousValue(value);
+    setInput(value ? CategoryNames[value] : "");
+  }
 
   return (
     <Autosuggest
       value={input}
-      suggestions={Object.keys(Category).map((key) => CategoryNames[key as Category])}
+      suggestions={Object.values(Category).map((category) => CategoryNames[category])}
       placeholder="Category"
       onChange={handleChange}
     />

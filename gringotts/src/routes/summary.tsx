@@ -6,29 +6,22 @@ import Currency from "@/components/Currency";
 import EmptyRow from "@/components/EmptyRow";
 import YearFilter from "@/components/YearFilter";
 import { getSummary } from "@/data/db";
-import {
-  Group,
-  Groups,
-  CategoryNames,
-  Month,
-  Summary as TransactionSummary,
-  Category,
-  MonthSummary,
-} from "@/lib/Types";
+import type { Summary as TransactionSummary, MonthSummary } from "@/lib/Types";
+import { Group, Groups, CategoryNames, Month, Category } from "@/lib/Types";
 
 export const Route = createFileRoute("/summary")({
   component: SummaryPage,
 });
 
 function SummaryPage() {
-  const [year, setYear] = useState<number>(new Date().getFullYear());
+  const [year, setYear] = useState<number>(() => new Date().getFullYear());
   const [summary, setSummary] = useState<TransactionSummary>({ items: [] });
 
   const rows = (group: Group) => {
     const categories = Object.values(Category).filter((c) => Groups[c] === group);
 
     return categories.map((category) => {
-      const columns: React.ReactNode[] = [];
+      const columns: Array<React.ReactNode> = [];
 
       Object.values(Month).forEach((month, i) => {
         const item = summary.items.find((item) => item.month === month);
@@ -50,7 +43,7 @@ function SummaryPage() {
   };
 
   const groupTotalRow = (group: Group) => {
-    const columns: React.ReactNode[] = [];
+    const columns: Array<React.ReactNode> = [];
 
     Object.values(Month).forEach((month, i) => {
       const item = summary.items.find((item) => item.month === month);
@@ -65,9 +58,15 @@ function SummaryPage() {
     // Kumo's default row variant adds an `even:bg-kumo-tint` zebra stripe.
     // These totals are intentionally highlighted, regardless of row position.
     let classes = "font-bold !bg-green-100";
-    if (group === Group.ESSENTIAL) classes = "font-bold !bg-pink-100";
-    if (group === Group.ELECTIVE) classes = "font-bold !bg-orange-100";
-    if (group === Group.INVESTMENT) classes = "font-bold !bg-blue-100";
+    if (group === Group.ESSENTIAL) {
+      classes = "font-bold !bg-pink-100";
+    }
+    if (group === Group.ELECTIVE) {
+      classes = "font-bold !bg-orange-100";
+    }
+    if (group === Group.INVESTMENT) {
+      classes = "font-bold !bg-blue-100";
+    }
 
     return (
       <Table.Row className={classes}>
@@ -78,16 +77,18 @@ function SummaryPage() {
   };
 
   const totalRows = () => {
-    const rowElements: React.ReactNode[] = [];
-    const items: MonthSummary[] = [];
+    const rowElements: Array<React.ReactNode> = [];
+    const items: Array<MonthSummary> = [];
 
     Object.values(Month).forEach((month) => {
       const item = summary.items.find((item) => item.month === month);
-      if (item) items.push(item);
+      if (item) {
+        items.push(item);
+      }
     });
 
     // Income row
-    let columns: React.ReactNode[] = [];
+    let columns: Array<React.ReactNode> = [];
     items.forEach((item, i) => {
       columns.push(
         <Table.Cell key={i}>

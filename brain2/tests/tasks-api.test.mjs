@@ -25,8 +25,9 @@ function respond({ input }) {
         : item.output;
       return JSON.parse(text);
     });
-  if (results.some((r) => r.error))
+  if (results.some((r) => r.error)) {
     return reply("Error: " + results.at(-1).error);
+  }
   switch (results.length) {
     case 0:
       return call("c-area", "create_area", { title: "Home" });
@@ -50,7 +51,7 @@ function respond({ input }) {
 let app;
 beforeAll(async () => {
   app = await createRuntime(respond);
-}, 30000);
+}, 30_000);
 afterAll(async () => {
   await app?.dispose();
 });
@@ -82,4 +83,4 @@ it("shows a task with a sub-task under its area on the dashboard", async () => {
     },
   ]);
   expect(state.views.tasks.priorities).toEqual([]);
-}, 60000);
+}, 60_000);

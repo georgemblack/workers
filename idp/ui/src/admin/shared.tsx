@@ -80,9 +80,13 @@ export function DialogActions({ children }: { children: ReactNode }) {
 
 // Dates from the database are UTC, like "2026-11-22 21:47:03".
 export function formatDate(value: string | null): string {
-  if (!value) return "Never";
+  if (!value) {
+    return "Never";
+  }
   const date = new Date(`${value.replace(" ", "T")}Z`);
-  if (Number.isNaN(date.getTime())) return value;
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
   return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 

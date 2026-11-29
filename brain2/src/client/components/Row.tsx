@@ -10,7 +10,7 @@ export function Row({
 }) {
   return (
     <li class="item">
-      <button class="pick" onClick={() => onPick(row)}>
+      <button type="button" class="pick" onClick={() => onPick(row)}>
         {row.title}
       </button>
       {row.subtitle && <div class="meta">{row.subtitle}</div>}

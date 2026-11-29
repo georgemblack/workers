@@ -1,3 +1,4 @@
+import cloudflareLint from "@cloudflare/oxlint-config/vite-plus";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
@@ -12,14 +13,30 @@ const config = defineConfig({
     ignorePatterns: [".cloudflare/**", "src/routeTree.gen.ts"],
   },
   lint: {
-    ignorePatterns: [".cloudflare/**", "src/routeTree.gen.ts"],
+    extends: [cloudflareLint],
+    env: cloudflareLint.env,
+    ignorePatterns: [...cloudflareLint.ignorePatterns, ".cloudflare/**", "src/routeTree.gen.ts"],
+    overrides: [
+      {
+        // Server code logs through the console, which Cloudflare collects as Workers Logs.
+        files: ["src/data/**"],
+        rules: { "no-console": "off" },
+      },
+      {
+        // TanStack Start turns a thrown Response into the HTTP reply.
+        files: ["src/**"],
+        rules: { "typescript/only-throw-error": ["error", { allow: ["Response"] }] },
+      },
+    ],
     options: { typeAware: true, typeCheck: true },
   },
   test: {
     passWithNoTests: true,
   },
   plugins: lazyPlugins(() => {
-    if (process.env.VITEST) return [];
+    if (process.env.VITEST) {
+      return [];
+    }
 
     return [
       cloudflare({

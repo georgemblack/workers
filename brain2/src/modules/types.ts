@@ -3,12 +3,12 @@ import type { NodeRecord } from "../shared/contracts";
 import type { Store } from "../store";
 
 /** Which node types a relation may point at, and whether it allows several. */
-export type LinkRule = { to: string[]; many: boolean };
+export type LinkRule = { to: Array<string>; many: boolean };
 
 export interface NodeType {
   props: z.ZodObject; // fields beyond title/body/status; every field optional or defaulted
-  statuses: readonly [string, ...string[]]; // first is the default
-  closed?: readonly string[]; // statuses left out of active views and prompt indexes
+  statuses: readonly [string, ...Array<string>]; // first is the default
+  closed?: ReadonlyArray<string>; // statuses left out of active views and prompt indexes
   links: Record<string, LinkRule>;
   describe: string; // one paragraph used in generated tool descriptions
   searchText?(node: NodeRecord): string; // extra text to index beyond title + body
@@ -20,8 +20,8 @@ export interface Module {
   title: string | null; // dashboard tab label; null = no tab
   types: Record<string, NodeType>;
   instructions: string;
-  index(store: Store, today: string): unknown; // compact JSON for the prompt
-  view?(store: Store, today: string): unknown; // dashboard view model (required when title is set)
+  index(store: Store, today: string): object | null; // compact JSON for the prompt
+  view?(store: Store, today: string): object; // dashboard view model (required when title is set)
 }
 
 /** How the store looks up node types. Plan 03 builds this from the modules. */

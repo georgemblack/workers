@@ -11,19 +11,39 @@ type Task = NodeRecord & {
 };
 
 const daysBetween = (from: string, to: string) =>
-  Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+  Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 const parentOf = (task: NodeRecord) => task.links.parent?.[0];
+
+const priorityLevels = new Set(["high", "normal", "low"]);
+const isPriority = (value: unknown): value is Task["props"]["priority"] =>
+  typeof value === "string" && priorityLevels.has(value);
+
+// The task's props with the types its schema gives them.
+function toTask(node: NodeRecord): Task {
+  const { priority, due_date, due_label } = node.props;
+  return {
+    ...node,
+    props: {
+      ...node.props,
+      priority: isPriority(priority) ? priority : "normal",
+      due_date: typeof due_date === "string" ? due_date : null,
+      due_label: typeof due_label === "string" ? due_label : null,
+    },
+  };
+}
 
 /** Open tasks, i.e. everything not done or dropped. */
 export function openTasks(store: Store) {
-  return store.listNodes({
-    type: "task",
-    status: taskStatuses.filter((s) => !closedTaskStatuses.includes(s)),
-  }) as Task[];
+  return store
+    .listNodes({
+      type: "task",
+      status: taskStatuses.filter((s) => !closedTaskStatuses.includes(s)),
+    })
+    .map(toTask);
 }
 
 /** Open tasks with no open parent; everything else nests beneath one. */
-export function topLevel(tasks: NodeRecord[]) {
+export function topLevel<T extends NodeRecord>(tasks: Array<T>) {
   const open = new Set(tasks.map((t) => t.id));
   return tasks.filter((t) => !open.has(parentOf(t) ?? ""));
 }
@@ -31,8 +51,12 @@ export function topLevel(tasks: NodeRecord[]) {
 /** A short, readable timing line such as "By Nov 30" or "Mid-November". */
 export function subtitle(task: Task, today: string) {
   const { due_date, due_label } = task.props;
-  if (due_label) return due_label;
-  if (!due_date) return "";
+  if (due_label) {
+    return due_label;
+  }
+  if (!due_date) {
+    return "";
+  }
   const days = daysBetween(today, due_date);
   const date = new Date(due_date + "T12:00:00Z").toLocaleDateString("en-US", {
     timeZone: "UTC",
@@ -41,11 +65,18 @@ export function subtitle(task: Task, today: string) {
     day: "numeric",
     year: due_date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
   });
-  if (task.status === "waiting")
+  if (task.status === "waiting") {
     return days <= 0 ? "Follow up now" : `Follow up ${date}`;
-  if (days < 0) return `Overdue since ${date}`;
-  if (days === 0) return "Today";
-  if (days === 1) return "Tomorrow";
+  }
+  if (days < 0) {
+    return `Overdue since ${date}`;
+  }
+  if (days === 0) {
+    return "Today";
+  }
+  if (days === 1) {
+    return "Tomorrow";
+  }
   return `By ${date}`;
 }
 
@@ -59,11 +90,12 @@ const compare = (a: Task, b: Task) =>
 
 export function view(store: Store, today: string): TasksView {
   const open = openTasks(store);
-  const childrenOf = new Map<string, Task[]>();
+  const childrenOf = new Map<string, Array<Task>>();
   for (const task of open) {
     const parent = parentOf(task);
-    if (parent)
+    if (parent) {
       childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), task]);
+    }
   }
   const tree = (task: Task, seen = new Set<string>()): Row => {
     seen.add(task.id);
@@ -107,7 +139,7 @@ export function view(store: Store, today: string): TasksView {
     const id = task.links.in_area?.[0];
     return id && known.has(id) ? id : other.id;
   };
-  const roots = topLevel(open) as Task[];
+  const roots = topLevel(open);
   return {
     priorities,
     areas: order.flatMap((area) => {

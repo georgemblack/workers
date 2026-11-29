@@ -6,7 +6,8 @@ import CategoryField from "@/components/CategoryField";
 import Currency from "@/components/Currency";
 import TagField from "@/components/TagField";
 import { getRule, saveRule, updateTransaction } from "@/data/db";
-import { AccountNames, Bool, Category, Tag, Transaction } from "@/lib/Types";
+import type { Category, Tag, Transaction } from "@/lib/Types";
+import { AccountNames, Bool, toCategory } from "@/lib/Types";
 
 function ReviewForm({
   transaction,
@@ -14,13 +15,11 @@ function ReviewForm({
   onComplete,
 }: {
   transaction: Transaction;
-  merchants: string[];
+  merchants: Array<string>;
   onComplete: (id: number) => void;
 }) {
   const [merchant, setMerchant] = useState<string>(transaction.merchant ?? "");
-  const [category, setCategory] = useState<Category | null>(
-    (transaction.category as Category) ?? null,
-  );
+  const [category, setCategory] = useState<Category | null>(toCategory(transaction.category));
   const [notes, setNotes] = useState<string>(transaction.notes ?? "");
   const [tag, setTag] = useState<Tag | null>(null);
 
@@ -28,17 +27,24 @@ function ReviewForm({
 
   // If the merchant is pre-populated but no category is set,
   // look up the matching rule on mount to auto-fill the category.
+  // This only runs on mount, so later merchant and category changes are left out of the dependencies.
+  /* oxlint-disable react-hooks/exhaustive-deps */
   useEffect(() => {
     if (merchant && !category) {
       void getRule({ data: merchant }).then((rule) => {
-        if (rule) setCategory(rule.category as Category);
+        if (rule) {
+          setCategory(toCategory(rule.category));
+        }
       });
     }
   }, []);
+  /* oxlint-enable react-hooks/exhaustive-deps */
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (merchant === "" || category === null) return;
+    if (merchant === "" || category === null) {
+      return;
+    }
 
     await updateTransaction({
       data: {
@@ -50,7 +56,9 @@ function ReviewForm({
         reviewed: Bool.TRUE,
       },
     });
-    if (transaction.id) onComplete(transaction.id);
+    if (transaction.id) {
+      onComplete(transaction.id);
+    }
   };
 
   const handleSkip = async (event: React.FormEvent) => {
@@ -64,7 +72,9 @@ function ReviewForm({
         reviewed: Bool.TRUE,
       },
     });
-    if (transaction.id) onComplete(transaction.id);
+    if (transaction.id) {
+      onComplete(transaction.id);
+    }
   };
 
   return (
@@ -82,20 +92,21 @@ function ReviewForm({
           {transaction.description}, {AccountNames[transaction.account]}
         </p>
       </div>
-      <form className="mt-4" onSubmit={handleSubmit}>
+      <form className="mt-4" onSubmit={(event) => void handleSubmit(event)}>
         <div className="flex gap-2">
           <div className="flex-1">
             <Autosuggest
               value={merchant}
               suggestions={merchants}
               placeholder="Merchant"
-              onChange={async (merchant) => {
+              onChange={(merchant) => {
                 setMerchant(merchant);
 
-                const rule = await getRule({ data: merchant });
-                if (rule) {
-                  setCategory(rule.category as Category);
-                }
+                void getRule({ data: merchant }).then((rule) => {
+                  if (rule) {
+                    setCategory(toCategory(rule.category));
+                  }
+                });
               }}
             />
           </div>
@@ -120,21 +131,22 @@ function ReviewForm({
           <Button
             type="button"
             variant="secondary"
-            onClick={async () => {
-              if (merchant === "" || category === null) return;
-              await saveRule({
+            onClick={() => {
+              if (merchant === "" || category === null) {
+                return;
+              }
+              void saveRule({
                 data: {
                   merchant,
                   category,
                 },
-              });
-              setRuleCreated(true);
+              }).then(() => setRuleCreated(true));
             }}
             disabled={ruleCreated}
           >
             Create Rule
           </Button>
-          <Button type="button" variant="secondary" onClick={handleSkip}>
+          <Button type="button" variant="secondary" onClick={(event) => void handleSkip(event)}>
             Skip
           </Button>
           <Button type="submit" variant="primary">

@@ -67,10 +67,11 @@ it("accepts birthdays with or without a year", () => {
   expect(
     w.create("person", "Jonah", { birthday: "2021-02-29" }).props.birthday,
   ).toBe("2021-02-29");
-  for (const bad of ["13-01", "02-32", "March 14", "3-14"])
+  for (const bad of ["13-01", "02-32", "March 14", "3-14"]) {
     expect(() => w.create("person", "Jane", { birthday: bad })).toThrow(
       /birthday/,
     );
+  }
 });
 
 it("requires a follow-up to be about someone", () => {

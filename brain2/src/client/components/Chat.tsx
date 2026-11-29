@@ -12,13 +12,14 @@ const time = (iso: string) =>
 
 function Reply({ message }: { message: ChatMessage }) {
   // reply_html comes from the server's Markdown renderer, which escapes raw HTML.
-  if (message.status === "done" && message.reply_html)
+  if (message.status === "done" && message.reply_html) {
     return (
       <div
         class="markdown"
         dangerouslySetInnerHTML={{ __html: message.reply_html }}
       />
     );
+  }
   const text =
     message.status === "unanswered"
       ? `Could not finish: ${message.detail || "unknown error"}. Send a follow-up to try again.`
@@ -40,8 +41,8 @@ export function Chat({
   onSend,
   onRetry,
 }: {
-  messages: ChatMessage[];
-  chips: Ref[];
+  messages: Array<ChatMessage>;
+  chips: Array<Ref>;
   error: string;
   draft: string;
   focusKey: number;
@@ -58,22 +59,32 @@ export function Chat({
   // Follow new messages only when the reader is already near the bottom.
   const nearBottom = useRef(true);
   const onScroll = () => {
-    const el = list.current!;
+    const el = list.current;
+    if (!el) {
+      return;
+    }
     nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   };
   useLayoutEffect(() => {
     const el = list.current;
-    if (el && (nearBottom.current || !loaded.current))
+    if (el && (nearBottom.current || !loaded.current)) {
       el.scrollTop = el.scrollHeight;
-    if (messages.length) loaded.current = true;
+    }
+    if (messages.length) {
+      loaded.current = true;
+    }
   }, [messages]);
   useEffect(() => {
-    if (focusKey) input.current?.focus();
+    if (focusKey) {
+      input.current?.focus();
+    }
   }, [focusKey]);
 
   const send = async () => {
     const value = text.trim();
-    if (!value || sending) return;
+    if (!value || sending) {
+      return;
+    }
     setSending(true);
     if (await onSend(value)) {
       setText("");
@@ -106,10 +117,12 @@ export function Chat({
             </div>
           </article>
         ))}
-        {!messages.length && <p class="empty">Tell me what's on your mind.</p>}
+        {!messages.length && (
+          <p class="empty">Tell me what&apos;s on your mind.</p>
+        )}
       </div>
       {messages.some((m) => m.status === "parked") && (
-        <button class="retry" onClick={onRetry}>
+        <button type="button" class="retry" onClick={onRetry}>
           Retry paused work
         </button>
       )}
@@ -117,7 +130,7 @@ export function Chat({
         class="composer"
         onSubmit={(e) => {
           e.preventDefault();
-          send();
+          void send();
         }}
       >
         {chips.length > 0 && (
@@ -140,9 +153,9 @@ export function Chat({
           ref={input}
           aria-label="Message brain"
           placeholder="Message…"
-          maxLength={16000}
+          maxLength={16_000}
           value={text}
-          onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
+          onInput={(e) => setText(e.currentTarget.value)}
           onKeyDown={(e) => {
             // Enter sends; Shift+Enter is a newline; never send mid-IME composition.
             if (
@@ -152,7 +165,9 @@ export function Chat({
               e.keyCode !== 229
             ) {
               e.preventDefault();
-              if (!e.repeat) send();
+              if (!e.repeat) {
+                void send();
+              }
             }
           }}
         />

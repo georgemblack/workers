@@ -175,13 +175,13 @@ it("reuses brain's own Other area and shortens over-long notes", () => {
   const data = fixture();
   data.tables.brain_areas.push({ id: "other", title: "Other things" });
   data.tables.brain_records.push(
-    context("ctx-long", { body: "x".repeat(11990), evidence: "a long story" }),
+    context("ctx-long", { body: "x".repeat(11_990), evidence: "a long story" }),
   );
   const { file, summary } = transform(data);
   expect(file.nodes.filter((n) => n.id === "area_other")).toEqual([
     expect.objectContaining({ title: "Other things" }),
   ]);
-  expect(byId(file).get("ctx-long").body).toHaveLength(12000);
+  expect(byId(file).get("ctx-long").body).toHaveLength(12_000);
   expect(summary.notes_shortened).toBe(1);
 });
 
@@ -215,8 +215,9 @@ it("imports cleanly into an empty brain2 and keeps every task", () => {
     entries: 0,
   });
   const counts = {};
-  for (const status of ["open", "waiting", "someday", "done", "dropped"])
+  for (const status of ["open", "waiting", "someday", "done", "dropped"]) {
     counts[status] = store.listNodes({ type: "task", status: [status] }).length;
+  }
   expect(counts).toEqual({
     open: 6,
     waiting: 1,

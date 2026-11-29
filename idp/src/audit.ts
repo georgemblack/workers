@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { insertAuditEntry } from "./storage";
+import { requestLocation } from "./util";
 
 // Everything recorded in the activity log, and the details kept for each.
 // Only actions that succeeded are logged. Passkey labels and client names are
@@ -40,21 +41,21 @@ export async function logEvent(
   c: Context<{ Bindings: Cloudflare.Env }>,
   { event, details }: AuditEvent,
 ): Promise<void> {
-  const cf = c.req.raw.cf as IncomingRequestCfProperties | undefined;
+  const location = requestLocation(c.req.raw);
   try {
     await insertAuditEntry(c.env.DB, {
       event,
       details,
       ip: c.req.header("cf-connecting-ip") ?? null,
-      country: cf?.country ?? null,
-      region: cf?.region ?? null,
-      city: cf?.city ?? null,
-      asn: cf?.asn ?? null,
-      as_org: cf?.asOrganization ?? null,
+      country: location.country,
+      region: location.region,
+      city: location.city,
+      asn: location.asn,
+      as_org: location.asOrganization,
       user_agent: c.req.header("user-agent") ?? null,
       ray_id: c.req.header("cf-ray") ?? null,
     });
-  } catch (e) {
-    console.error("couldn't write to the activity log", event, e);
+  } catch (error) {
+    console.error("couldn't write to the activity log", event, error);
   }
 }

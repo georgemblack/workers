@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { addEvent, type CalendarEvent } from "../storage";
+import { addEvent } from "../storage";
+import type { CalendarEvent } from "../storage";
 
 export const calendar = new Hono<{ Bindings: Cloudflare.Env }>();
 
@@ -55,12 +56,13 @@ calendar.post("/api/calendar", async (c) => {
     return reject("body must be valid JSON");
   }
 
-  const event = (body as { event?: unknown } | null)?.event;
+  const event =
+    typeof body === "object" && body !== null && "event" in body ? body.event : undefined;
   if (typeof event !== "object" || event === null || Array.isArray(event)) {
     return reject("expected a single `event` object");
   }
 
-  const parsed = parseEvent(event as IncomingEvent);
+  const parsed = parseEvent(event);
   if (typeof parsed === "string") {
     return reject(parsed);
   }

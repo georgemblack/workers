@@ -1,15 +1,12 @@
-import {
-  Account,
+import type {
   AppleCardCreditRecord,
   AppleCardSavingsRecord,
-  Bool,
   C1CheckingRecord,
   C1CreditRecord,
-  Category,
   Rule,
-  Tag,
   Transaction,
 } from "@/lib/Types";
+import { Bool, isAccount, isCategory, isTag } from "@/lib/Types";
 
 export function validRule(rule: Rule): boolean {
   return (
@@ -19,7 +16,7 @@ export function validRule(rule: Rule): boolean {
     rule.category !== null &&
     validStr(rule.category) &&
     rule.category !== "" &&
-    Object.values(Category).includes(rule.category as Category)
+    isCategory(rule.category)
   );
 }
 
@@ -126,20 +123,20 @@ export function validAppleCardSavingsRecord(record: AppleCardSavingsRecord): boo
   );
 }
 
-function validStr(field: string): boolean {
+function validStr(field: unknown): boolean {
   return field !== undefined && field !== null && typeof field === "string";
 }
 
 function validNullableStr(field: string | null | undefined): boolean {
-  return field === null || validStr(field as string);
+  return field === null || validStr(field);
 }
 
 function validNum(field: number): boolean {
-  return field !== undefined && field !== null && typeof field === "number" && !isNaN(field);
+  return field !== undefined && field !== null && typeof field === "number" && !Number.isNaN(field);
 }
 
 function validNumStr(field: string): boolean {
-  return validStr(field) && !isNaN(Number(field));
+  return validStr(field) && !Number.isNaN(Number(field));
 }
 
 function validBool(field: Bool): boolean {
@@ -160,15 +157,19 @@ function validYear(year: number): boolean {
 }
 
 function validAccount(account: string): boolean {
-  return Object.values(Account).includes(account as Account);
+  return isAccount(account);
 }
 
-function validTags(tags: string[] | null | undefined): boolean {
-  if (tags === undefined || tags === null) return true;
-  if (!Array.isArray(tags)) return false;
+function validTags(tags: Array<string> | null | undefined): boolean {
+  if (tags === undefined || tags === null) {
+    return true;
+  }
+  if (!Array.isArray(tags)) {
+    return false;
+  }
   return tags.every((tag) => validTag(tag));
 }
 
 function validTag(tag: string): boolean {
-  return Object.values(Tag).includes(tag as Tag);
+  return isTag(tag);
 }

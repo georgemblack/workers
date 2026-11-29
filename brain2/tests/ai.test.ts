@@ -27,7 +27,7 @@ it("only adapts raw requests and retains the original binding receiver", async (
     },
   } as unknown as Ai;
   const ai = compatibleAI(binding);
-  const run = ai.run as (...args: unknown[]) => Promise<unknown>;
+  const run = ai.run as (...args: Array<unknown>) => Promise<unknown>;
   expect(await run("model", {})).toEqual({ choices: [] });
   expect(await run("model", {}, { returnRawResponse: true })).toBeInstanceOf(
     Response,
@@ -55,7 +55,9 @@ it("adds required gateway headers while preserving existing options", async () =
     },
   } as unknown as Ai;
   const ai = compatibleAI(binding, { "cf-aig-no-wholesale": "true" });
-  const result = await (ai.run as (...args: unknown[]) => Promise<unknown>)(
+  const result = await (
+    ai.run as (...args: Array<unknown>) => Promise<unknown>
+  )(
     "model",
     {},
     { gateway: { id: "main" }, extraHeaders: { "x-test": "yes" } },

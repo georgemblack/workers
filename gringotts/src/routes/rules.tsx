@@ -2,7 +2,7 @@ import { Button, Table } from "@cloudflare/kumo";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import { deleteRule, getRules } from "@/data/db";
-import { Category, CategoryNames } from "@/lib/Types";
+import { getCategoryName } from "@/lib/Types";
 
 export const Route = createFileRoute("/rules")({
   component: RulesPage,
@@ -32,13 +32,15 @@ function RulesPage() {
           {rules.map((rule) => (
             <Table.Row key={rule.id}>
               <Table.Cell>{rule.merchant}</Table.Cell>
-              <Table.Cell>{CategoryNames[rule.category as Category]}</Table.Cell>
+              <Table.Cell>{getCategoryName(rule.category)}</Table.Cell>
               <Table.Cell className="flex justify-end">
                 <Button
                   variant="destructive"
                   size="xs"
                   onClick={() => {
-                    if (rule.id) void handleDelete(rule.id);
+                    if (rule.id) {
+                      void handleDelete(rule.id);
+                    }
                   }}
                 >
                   Delete

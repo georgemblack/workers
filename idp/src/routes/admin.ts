@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { isAuditEventName, logEvent } from "../audit";
 import {
   createClient,
@@ -17,9 +18,11 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const admin = new Hono<{ Bindings: Cloudflare.Env }>();
 
-admin.use("/api/admin/*", async (c, next) => {
+admin.use("/api/admin/*", async (c: Context<{ Bindings: Cloudflare.Env }>, next) => {
   const session = await getSession(c);
-  if (!session) return c.json({ error: "unauthorized" }, 401);
+  if (!session) {
+    return c.json({ error: "unauthorized" }, 401);
+  }
   await next();
 });
 
@@ -42,13 +45,13 @@ admin.get("/api/admin/clients", async (c) => {
 });
 
 admin.post("/api/admin/clients", async (c) => {
-  const body = (await c.req.json()) as {
+  const body = await c.req.json<{
     name: string;
-    redirect_uris: string[];
-    post_logout_redirect_uris?: string[];
+    redirect_uris: Array<string>;
+    post_logout_redirect_uris?: Array<string>;
     token_endpoint_auth_method?: "client_secret_basic" | "client_secret_post" | "none";
     email: string;
-  };
+  }>();
 
   if (!body.name || !Array.isArray(body.redirect_uris) || body.redirect_uris.length === 0) {
     return c.json({ error: "name and redirect_uris required" }, 400);
@@ -106,7 +109,9 @@ admin.post("/api/admin/clients", async (c) => {
 admin.delete("/api/admin/clients/:id", async (c) => {
   const id = c.req.param("id");
   const client = await getClient(c.env.DB, id);
-  if (!client) return c.json({ ok: true });
+  if (!client) {
+    return c.json({ ok: true });
+  }
   await deleteClient(c.env.DB, id);
   await logEvent(c, { event: "client_deleted", details: { client_id: id, name: client.name } });
   return c.json({ ok: true });
@@ -143,6 +148,6 @@ admin.get("/api/admin/activity", async (c) => {
   const page = entries.slice(0, ACTIVITY_PAGE_SIZE);
   return c.json({
     entries: page,
-    next: entries.length > ACTIVITY_PAGE_SIZE ? page[page.length - 1].id : null,
+    next: entries.length > ACTIVITY_PAGE_SIZE ? (page.at(-1)?.id ?? null) : null,
   });
 });

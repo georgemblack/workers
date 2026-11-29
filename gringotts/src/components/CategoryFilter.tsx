@@ -10,7 +10,14 @@ function CategoryFilter({
   onSelect: (category: Category | "Any") => void;
 }) {
   return (
-    <Select value={value as string} onValueChange={(v) => onSelect(v as Category | "Any")}>
+    <Select<Category | "Any">
+      value={value}
+      onValueChange={(v) => {
+        if (v !== null) {
+          onSelect(v);
+        }
+      }}
+    >
       <Select.Option value="Any">Any</Select.Option>
       {Object.values(Category).map((category) => (
         <Select.Option key={category} value={category}>

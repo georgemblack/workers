@@ -5,7 +5,7 @@ export const Route = createFileRoute("/api/links/")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const body = (await request.json()) as { url: string; title?: string };
+        const body = await request.json<{ url: string; title?: string }>();
         if (!body || !body.url || typeof body.url !== "string") {
           return Response.json({ error: "url is required" }, { status: 400 });
         }

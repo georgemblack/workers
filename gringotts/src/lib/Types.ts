@@ -19,6 +19,10 @@ export const AccountNames = {
   [Account.APPLE_SAVINGS]: "Apple Savings",
 };
 
+export function isAccount(value: string | null | undefined): value is Account {
+  return typeof value === "string" && Object.hasOwn(AccountNames, value);
+}
+
 export enum Category {
   // Income
   COMPENSATION = "COMPENSATION",
@@ -121,14 +125,36 @@ export const Groups = {
   [Category.KIDS_FUND]: Group.INVESTMENT,
 };
 
+export function isCategory(value: string | null | undefined): value is Category {
+  return typeof value === "string" && Object.hasOwn(CategoryNames, value);
+}
+
+/**
+ * Returns the category if the value is one, or null otherwise.
+ */
+export function toCategory(value: string | null | undefined): Category | null {
+  return isCategory(value) ? value : null;
+}
+
 /**
  * Given a category name (e.g. "Dining & Entertainment"), return the proper category (e.g. "DINING_ENTERTAINMENT").
  */
 export function getProperCategory(category: string): Category | null {
-  for (const [key, value] of Object.entries(CategoryNames)) {
-    if (value === category) return key as Category;
-  }
-  return null;
+  return Object.values(Category).find((key) => CategoryNames[key] === category) ?? null;
+}
+
+/**
+ * Returns the display name for a stored category, or undefined if it isn't a known category.
+ */
+export function getCategoryName(category: string | null): string | undefined {
+  return isCategory(category) ? CategoryNames[category] : undefined;
+}
+
+/**
+ * Returns the group for a stored category, or undefined if it isn't a known category.
+ */
+export function getCategoryGroup(category: string | null): Group | undefined {
+  return isCategory(category) ? Groups[category] : undefined;
 }
 
 export enum Tag {
@@ -141,14 +167,22 @@ export const TagNames = {
   [Tag.ARTHUR]: "Arthur",
 };
 
+export function isTag(value: string | null | undefined): value is Tag {
+  return typeof value === "string" && Object.hasOwn(TagNames, value);
+}
+
+/**
+ * Returns the tag if the value is one, or null otherwise.
+ */
+export function toTag(value: string | null | undefined): Tag | null {
+  return isTag(value) ? value : null;
+}
+
 /**
  * Given a tag name (e.g. "Picasso"), return the proper tag (e.g. "PICASSO").
  */
 export function getProperTag(tag: string): Tag | null {
-  for (const [key, value] of Object.entries(TagNames)) {
-    if (value === tag) return key as Tag;
-  }
-  return null;
+  return Object.values(Tag).find((key) => TagNames[key] === tag) ?? null;
 }
 
 export enum Month {
@@ -183,7 +217,7 @@ export interface Transaction {
   account: Account;
   description: string;
   notes: string | null;
-  tags?: string[] | null;
+  tags?: Array<string> | null;
   skipped: Bool.FALSE | Bool.TRUE;
   reviewed: Bool.FALSE | Bool.TRUE;
 }
@@ -235,13 +269,13 @@ export interface AppleCardSavingsRecord {
 }
 
 export interface Summary {
-  items: MonthSummary[];
+  items: Array<MonthSummary>;
 }
 
 export interface MonthSummary {
   month: Month;
-  categories: { category: Category; total: number }[]; // Totals for each category
-  groups: { group: Group; total: number; expected: number }[]; // Totals for each category group
+  categories: Array<{ category: Category; total: number }>; // Totals for each category
+  groups: Array<{ group: Group; total: number; expected: number }>; // Totals for each category group
   totals: { income: number; spending: number; expected: number }; // Totals for month (income, all spending, and expected take-home)
 }
 
@@ -251,6 +285,6 @@ export interface DBResult {
 }
 
 export interface DBContents {
-  rules: Rule[];
-  transactions: Transaction[];
+  rules: Array<Rule>;
+  transactions: Array<Transaction>;
 }

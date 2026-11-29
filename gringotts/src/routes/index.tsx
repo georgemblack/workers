@@ -31,7 +31,7 @@ function ImportPage() {
       />
       <div className="mt-4 flex justify-between">
         <AccountSelect value={account} onSelect={setAccount} />
-        <Button onClick={handleSubmit}>Submit</Button>
+        <Button onClick={() => void handleSubmit()}>Submit</Button>
       </div>
       <div className="mt-2">{status && <p>{status}</p>}</div>
     </main>

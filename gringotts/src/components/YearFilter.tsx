@@ -1,7 +1,8 @@
 import { Select } from "@cloudflare/kumo";
+import { useState } from "react";
 
 function YearFilter({ value, onSelect }: { value: number; onSelect: (year: number) => void }) {
-  const currentYear = new Date().getFullYear();
+  const [currentYear] = useState(() => new Date().getFullYear());
   const years = Array.from({ length: currentYear - 2026 + 1 }, (_, i) => 2026 + i);
 
   return (

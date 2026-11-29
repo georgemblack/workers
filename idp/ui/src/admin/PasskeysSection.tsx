@@ -1,16 +1,11 @@
 import { Badge, Button, Dialog, Input, LayerCard, Text } from "@cloudflare/kumo";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { deleteCredential, registerPasskey, type Credential } from "../api";
+import { errorMessage, deleteCredential, registerPasskey } from "../api";
+import type { Credential } from "../api";
 import { ConfirmDialog } from "./ConfirmDialog";
-import {
-  DialogActions,
-  DialogHeader,
-  RowText,
-  SectionHeader,
-  formatDate,
-  type Notify,
-} from "./shared";
+import { DialogActions, DialogHeader, RowText, SectionHeader, formatDate } from "./shared";
+import type { Notify } from "./shared";
 
 // The list of passkeys, plus adding and deleting them. Adding one only works
 // while registration is open (see the README).
@@ -19,7 +14,7 @@ export function PasskeysSection({
   onChange,
   notify,
 }: {
-  credentials: Credential[];
+  credentials: Array<Credential>;
   onChange: () => void;
   notify: Notify;
 }) {
@@ -35,8 +30,8 @@ export function PasskeysSection({
       setLabel("");
       notify("success", "Passkey added.");
       onChange();
-    } catch (e) {
-      notify("error", `Couldn't add the passkey: ${(e as Error).message}`);
+    } catch (error) {
+      notify("error", `Couldn't add the passkey: ${errorMessage(error)}`);
     } finally {
       setAdding(false);
       setBusy(false);
@@ -48,8 +43,8 @@ export function PasskeysSection({
       await deleteCredential(cred.credential_id);
       // Deleting a passkey signs out every device, including this one.
       location.replace("/login?next=/admin");
-    } catch (e) {
-      notify("error", `Couldn't delete the passkey: ${(e as Error).message}`);
+    } catch (error) {
+      notify("error", `Couldn't delete the passkey: ${errorMessage(error)}`);
     }
   }
 
@@ -104,7 +99,7 @@ export function PasskeysSection({
             onChange={(e) => setLabel(e.target.value)}
           />
           <DialogActions>
-            <Button variant="primary" loading={busy} onClick={add}>
+            <Button variant="primary" loading={busy} onClick={() => void add()}>
               Add passkey
             </Button>
           </DialogActions>
@@ -115,7 +110,11 @@ export function PasskeysSection({
         title="Delete passkey?"
         description={`${deleting?.label || "This passkey"} won't be able to sign in anymore, and every device will be signed out, including this one. This can't be undone.`}
         confirmLabel="Delete passkey"
-        onConfirm={() => remove(deleting!)}
+        onConfirm={async () => {
+          if (deleting) {
+            await remove(deleting);
+          }
+        }}
         onClose={() => setDeleting(null)}
       />
     </section>

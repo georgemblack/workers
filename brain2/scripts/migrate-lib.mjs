@@ -1,23 +1,24 @@
 // Turns a brain export into a brain2 import file. Pure: no clock, no
 // randomness, so the same export always gives the same import file.
 
-const statuses = ["open", "waiting", "someday", "done", "dropped"];
-const closed = ["done", "dropped"];
-const priorities = ["high", "normal", "low"];
+const statuses = new Set(["open", "waiting", "someday", "done", "dropped"]);
+const closed = new Set(["done", "dropped"]);
+const priorities = new Set(["high", "normal", "low"]);
 // Same rule as the task type in brain2: labels must stay true over time.
 const relative =
   /\b(today|tonight|tomorrow|yesterday|this|next|weekend|now|soon)\b/i;
-const maxBody = 12000;
+const maxBody = 12_000;
 
 /**
  * @param {any} data a brain export (GET /api/export)
  * @returns {{ file: import("../src/shared/contracts").ImportFile, summary: Record<string, unknown> }}
  */
 export function transform(data) {
-  if (data?.format !== "brain-export" || data?.version !== 1)
+  if (data?.format !== "brain-export" || data?.version !== 1) {
     throw new Error(
       "Not a brain export (expected format brain-export, version 1)",
     );
+  }
   const tables = data.tables ?? {};
   const records = tables.brain_records ?? [];
   const summary = {
@@ -35,8 +36,9 @@ export function transform(data) {
 
   const seen = new Set();
   const parsed = records.map((record) => {
-    if (seen.has(record.id))
+    if (seen.has(record.id)) {
       throw new Error(`Two records share the ID ${record.id}`);
+    }
     seen.add(record.id);
     return { ...record, data: JSON.parse(record.data) };
   });
@@ -51,21 +53,28 @@ export function transform(data) {
     title: a.title,
   }));
   const areaIds = new Set(areas.map((a) => a.id));
-  for (const id of areaIds)
-    if (seen.has(id)) throw new Error(`Two records share the ID ${id}`);
+  for (const id of areaIds) {
+    if (seen.has(id)) {
+      throw new Error(`Two records share the ID ${id}`);
+    }
+  }
   const planRow = (tables.brain_dashboard ?? [])[0];
   const plan = planRow?.plan ? JSON.parse(planRow.plan) : { groups: [] };
   const planArea = new Map();
-  for (const group of plan.groups ?? [])
-    for (const id of group.item_ids ?? [])
+  for (const group of plan.groups ?? []) {
+    for (const id of group.item_ids ?? []) {
       planArea.set(id, "area_" + group.area_id);
+    }
+  }
 
   for (const item of items) {
     const d = item.data;
-    if (!statuses.includes(d.status ?? "open"))
+    if (!statuses.has(d.status ?? "open")) {
       throw new Error(`Item ${item.id} has an unknown status: ${d.status}`);
-    if (!priorities.includes(d.priority ?? "normal"))
+    }
+    if (!priorities.has(d.priority ?? "normal")) {
       throw new Error(`Item ${item.id} has an unknown priority: ${d.priority}`);
+    }
   }
   const parentOf = (item) => {
     const id = item.data.parent_id;
@@ -76,10 +85,12 @@ export function transform(data) {
   const tasks = items.map((item) => {
     const d = item.data;
     const status = d.status ?? "open";
-    if (d.parent_id && !parentOf(item)) summary.parents_dropped++;
+    if (d.parent_id && !parentOf(item)) {
+      summary.parents_dropped++;
+    }
     const parent = parentOf(item);
     const parentClosed = parent
-      ? closed.includes(itemById.get(parent).data.status ?? "open")
+      ? closed.has(itemById.get(parent).data.status ?? "open")
       : false;
     const topLevel = !parent || parentClosed;
 
@@ -93,8 +104,12 @@ export function transform(data) {
       (d.context_ids ?? []).length - about.length;
 
     const links = {};
-    if (parent) links.parent = [parent];
-    if (about.length) links.about = about;
+    if (parent) {
+      links.parent = [parent];
+    }
+    if (about.length) {
+      links.about = about;
+    }
     if (topLevel) {
       const explicit =
         d.area_id && areaIds.has("area_" + d.area_id)
@@ -103,8 +118,9 @@ export function transform(data) {
       const planned = planArea.get(item.id);
       const area =
         explicit ?? (planned && areaIds.has(planned) ? planned : null);
-      if (area) links.in_area = [area];
-      else if (!closed.includes(status)) {
+      if (area) {
+        links.in_area = [area];
+      } else if (!closed.has(status)) {
         // Every open top-level task needs an area in brain2.
         links.in_area = ["area_other"];
         summary.sent_to_other++;
@@ -131,7 +147,9 @@ export function transform(data) {
   const notes = contexts.map((context) => {
     const d = context.data;
     let body = d.body ?? "";
-    if (d.evidence) body += "\n\nSource: " + d.evidence;
+    if (d.evidence) {
+      body += "\n\nSource: " + d.evidence;
+    }
     if (body.length > maxBody) {
       body = body.slice(0, maxBody);
       summary.notes_shortened++;
@@ -149,8 +167,9 @@ export function transform(data) {
     };
   });
 
-  if (needOther && !areaIds.has("area_other"))
+  if (needOther && !areaIds.has("area_other")) {
     areas.push({ id: "area_other", title: "Other" });
+  }
   const areaNodes = areas.map((a) => {
     count("area", "active");
     return {
@@ -181,20 +200,28 @@ export function transform(data) {
  * line per check: "OK ..." or "MISMATCH ..." with counts and IDs only.
  * `today` is YYYY-MM-DD in the user's timezone (for the priorities rule).
  */
+// The same order as sort() with no compare function: by text, code unit by code unit.
+const byText = (a, b) => {
+  const x = String(a);
+  const y = String(b);
+  return x < y ? -1 : x > y ? 1 : 0;
+};
+
 export function compare(data, state, today) {
   const items = (data.tables?.brain_records ?? [])
     .filter((r) => r.kind === "item")
     .map((r) => ({ id: r.id, ...JSON.parse(r.data) }));
-  const open = items.filter((i) => !closed.includes(i.status ?? "open"));
+  const open = items.filter((i) => !closed.has(i.status ?? "open"));
   const openIds = new Set(open.map((i) => i.id));
   const lines = [];
   const check = (name, expected, actual) => {
-    const want = [...expected].sort();
-    const got = [...actual].sort();
+    const want = [...expected].sort(byText);
+    const got = [...actual].sort(byText);
     const same =
       want.length === got.length && want.every((id, n) => id === got[n]);
-    if (same) lines.push(`OK ${name} (${want.length})`);
-    else {
+    if (same) {
+      lines.push(`OK ${name} (${want.length})`);
+    } else {
       const missing = want.filter((id) => !got.includes(id));
       const extra = got.filter((id) => !want.includes(id));
       lines.push(
@@ -228,16 +255,17 @@ export function compare(data, state, today) {
     const expected = open
       .filter((i) => i.parent_id === parent.id)
       .map((i) => i.id);
-    if (expected.length || children.get(parent.id)?.length)
+    if (expected.length || children.get(parent.id)?.length) {
       check(
         `children of ${parent.id}`,
         expected,
         children.get(parent.id) ?? [],
       );
+    }
   }
   // brain's rule: open and (high or due within 7 days), or a follow-up that has come due.
   const days = (date) =>
-    Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
+    Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
   const priority = open.filter((i) =>
     i.status === "waiting"
       ? !!i.due_date && i.due_date <= today

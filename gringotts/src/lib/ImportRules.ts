@@ -1,11 +1,12 @@
-import { Account, Bool, Category, type Transaction } from "./Types";
+import { Account, Bool, Category } from "./Types";
+import type { Transaction } from "./Types";
 
 interface ImportRule {
   match: (tx: Transaction) => boolean;
   apply: (tx: Transaction) => Transaction;
 }
 
-const rules: ImportRule[] = [
+const rules: Array<ImportRule> = [
   {
     match: (tx) =>
       tx.account === Account.APPLE_SAVINGS &&
@@ -37,12 +38,9 @@ const rules: ImportRule[] = [
  * are updated in-place with the rule's values. Returns the list of transactions
  * that were NOT matched by any rule (i.e. still need AI processing).
  */
-export function applyImportRules(transactions: Transaction[]): {
-  matched: Transaction[];
-  unmatched: Transaction[];
-} {
-  const matched: Transaction[] = [];
-  const unmatched: Transaction[] = [];
+export function applyImportRules(transactions: Array<Transaction>) {
+  const matched: Array<Transaction> = [];
+  const unmatched: Array<Transaction> = [];
 
   for (const tx of transactions) {
     const rule = rules.find((r) => r.match(tx));

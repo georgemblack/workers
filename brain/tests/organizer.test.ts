@@ -12,7 +12,7 @@ it("waits for Pi to settle before organizing a partially processed message", asy
   vi.setSystemTime(new Date("2026-10-23T12:00:00Z"));
   const generate = vi.fn();
   const job = new DashboardOrganizer({} as Store, async () => true, generate);
-  expect(await job.onJob()).toEqual({ rescheduleAt: Date.now() + 10000 });
+  expect(await job.onJob()).toEqual({ rescheduleAt: Date.now() + 10_000 });
   expect(generate).not.toHaveBeenCalled();
 });
 it("retries model failures durably rather than discarding the refresh", async () => {
@@ -30,7 +30,7 @@ it("retries model failures durably rather than discarding the refresh", async ()
         throw new Error("Gateway unavailable");
       },
     );
-    expect(await job.onJob()).toEqual({ rescheduleAt: Date.now() + 300000 });
+    expect(await job.onJob()).toEqual({ rescheduleAt: Date.now() + 300_000 });
   } finally {
     log.mockRestore();
   }

@@ -1,28 +1,32 @@
 import { z } from "zod";
-import type { TSchema } from "@earendil-works/pi-ai";
 import type { ToolRegistration } from "@earendil-works/pi-durable";
 import type { Store } from "./store";
 import type { NodeType, TypeRegistry } from "./modules/types";
 import type { LinkedNode, NodeRecord } from "./shared/contracts";
+import type { NodePatch } from "./store";
 
 export type ToolContext = {
   store: Store;
-  registry: TypeRegistry & { names: string[] };
+  registry: TypeRegistry & { names: Array<string> };
   /** ID of the message whose run made this call, if any. */
   currentSource(): Promise<string | undefined>;
   /** Called after every successful write. */
   afterWrite(): Promise<void>;
 };
-type Args = Record<string, unknown>;
-
 /** JSON Schema for a tool's parameters, in the form Pi validates against. */
 export function toSchema(schema: z.ZodType) {
-  const json = z.toJSONSchema(schema, { io: "input" }) as Record<
-    string,
-    unknown
-  >;
+  const json = z.toJSONSchema(schema, { io: "input" });
   delete json.$schema;
   return json;
+}
+
+/** Zod enums need at least one value. */
+function nonEmpty(values: ReadonlyArray<string>): [string, ...Array<string>] {
+  const [first, ...rest] = values;
+  if (first === undefined) {
+    throw new Error("Expected at least one value");
+  }
+  return [first, ...rest];
 }
 
 const output = (value: unknown) => ({
@@ -32,30 +36,36 @@ const output = (value: unknown) => ({
 const failure = (error: unknown) =>
   output({ error: error instanceof Error ? error.message : "Request failed" });
 
-function tool(
+function tool<Parameters extends z.ZodObject>(
   name: string,
   description: string,
-  parameters: z.ZodObject,
-  run: (args: Args, mutationId: string) => Promise<unknown> | unknown,
+  parameters: Parameters,
+  run: (
+    args: z.input<Parameters>,
+    mutationId: string,
+  ) => Promise<object> | object,
   write: boolean,
 ): ToolRegistration {
-  return {
+  const registration: ToolRegistration = {
     name,
     description,
-    parameters: toSchema(parameters) as unknown as TSchema,
+    parameters: toSchema(parameters),
     replay: "safe",
-    ...(write ? { executionMode: "sequential" as const } : {}),
     execute: async (args, api) => {
       try {
+        // Pi checks the arguments against the parameters' JSON Schema before calling this.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+        const input = args as z.input<Parameters>;
         // Stable across reruns of the same call, so a replay is recognized.
-        return output(
-          await run(args as Args, `${api.conversationId}:${api.callId}`),
-        );
+        return output(await run(input, `${api.conversationId}:${api.callId}`));
       } catch (error) {
         return failure(error);
       }
     },
   };
+  return write
+    ? { ...registration, executionMode: "sequential" }
+    : registration;
 }
 
 const id = z
@@ -84,7 +94,9 @@ export function linked(
 /** A node with its links in both directions and its entries. */
 export function nodeDetail(store: Store, nodeId: string, timelineLimit = 100) {
   const node = store.getNode(nodeId);
-  if (!node) return null;
+  if (!node) {
+    return null;
+  }
   // Entries on groups the node belongs to (such as a household) show too.
   const groups = node.links.member_of ?? [];
   const { facts, timeline } = store.entriesFor([node.id, ...groups], {
@@ -108,9 +120,9 @@ export function nodeDetail(store: Store, nodeId: string, timelineLimit = 100) {
 }
 
 /** The tools every module shares: reading, entries and merging. */
-function sharedTools(ctx: ToolContext): ToolRegistration[] {
+function sharedTools(ctx: ToolContext): Array<ToolRegistration> {
   const { store, registry } = ctx;
-  const typeName = z.enum(registry.names as [string, ...string[]]);
+  const typeName = z.enum(nonEmpty(registry.names));
   const write = async <T>(fn: (source: string | undefined) => T) => {
     const result = fn(await ctx.currentSource());
     await ctx.afterWrite();
@@ -127,7 +139,7 @@ function sharedTools(ctx: ToolContext): ToolRegistration[] {
           .optional()
           .describe("Only return records of these types"),
       }),
-      (a) => store.search(a.query as string, { types: a.types as string[] }),
+      (a) => store.search(a.query, { types: a.types }),
       false,
     ),
     tool(
@@ -135,9 +147,11 @@ function sharedTools(ctx: ToolContext): ToolRegistration[] {
       "Read one record in full: its links in both directions, standing facts, the newest 20 timeline entries and its 5 most recent changes.",
       z.object({ id }),
       (a) => {
-        const detail = nodeDetail(store, a.id as string, 20);
-        if (!detail) throw new Error(`No record with ID ${a.id}`);
-        return { ...detail, changes: store.changesFor(a.id as string, 5) };
+        const detail = nodeDetail(store, a.id, 20);
+        if (!detail) {
+          throw new Error(`No record with ID ${a.id}`);
+        }
+        return { ...detail, changes: store.changesFor(a.id, 5) };
       },
       false,
     ),
@@ -150,14 +164,14 @@ function sharedTools(ctx: ToolContext): ToolRegistration[] {
         linked_to: id.optional().describe("Only records that link to this ID"),
       }),
       (a) => {
-        const type = registry.type(a.type as string)!;
+        const type = requireType(registry, a.type);
         const closed = type.closed ?? [];
         return store.listNodes({
-          type: a.type as string,
+          type: a.type,
           status:
-            (a.status as string[] | undefined) ??
+            a.status ??
             type.statuses.filter((status) => !closed.includes(status)),
-          linkedTo: a.linked_to as string | undefined,
+          linkedTo: a.linked_to,
         });
       },
       false,
@@ -174,9 +188,9 @@ function sharedTools(ctx: ToolContext): ToolRegistration[] {
         write((sourceId) =>
           store.saveEntry({
             intent: "create",
-            nodeIds: a.node_ids as string[],
-            text: a.text as string,
-            occurredOn: a.occurred_on as string | null | undefined,
+            nodeIds: a.node_ids,
+            text: a.text,
+            occurredOn: a.occurred_on,
             expectedVersion: 0,
             sourceId,
             mutationId,
@@ -199,12 +213,12 @@ function sharedTools(ctx: ToolContext): ToolRegistration[] {
         write((sourceId) =>
           store.saveEntry({
             intent: "update",
-            id: a.id as string,
-            text: a.text as string | undefined,
-            occurredOn: a.occurred_on as string | null | undefined,
-            nodeIds: a.node_ids as string[] | undefined,
-            delete: a.delete as boolean | undefined,
-            expectedVersion: a.version as number,
+            id: a.id,
+            text: a.text,
+            occurredOn: a.occurred_on,
+            nodeIds: a.node_ids,
+            delete: a.delete,
+            expectedVersion: a.version,
             sourceId,
             mutationId,
           }),
@@ -218,8 +232,8 @@ function sharedTools(ctx: ToolContext): ToolRegistration[] {
       (a, mutationId) =>
         write((sourceId) =>
           store.mergeNodes({
-            keepId: a.keep_id as string,
-            removeId: a.remove_id as string,
+            keepId: a.keep_id,
+            removeId: a.remove_id,
             sourceId,
             mutationId,
           }),
@@ -227,6 +241,35 @@ function sharedTools(ctx: ToolContext): ToolRegistration[] {
       true,
     ),
   ];
+}
+
+/** The record IDs each link relation points at. */
+type LinkTargets = Record<string, Array<string>>;
+
+/** Checks that `links` maps each relation to a list of record IDs. */
+function linkTargets(links: unknown) {
+  if (typeof links !== "object" || links === null) {
+    throw new Error("links must be an object");
+  }
+  const targets: LinkTargets = {};
+  for (const [rel, ids] of Object.entries(links)) {
+    if (
+      !Array.isArray(ids) ||
+      !ids.every((value) => typeof value === "string")
+    ) {
+      throw new Error(`links.${rel} must be a list of IDs`);
+    }
+    targets[rel] = ids;
+  }
+  return targets;
+}
+
+function requireType(registry: TypeRegistry, name: string): NodeType {
+  const type = registry.type(name);
+  if (!type) {
+    throw new Error(`Unknown record type: ${name}`);
+  }
+  return type;
 }
 
 /** Tool text explaining each link relation a type allows. */
@@ -243,33 +286,56 @@ function typeTools(ctx: ToolContext, name: string, type: NodeType) {
   const linkShape = Object.fromEntries(
     Object.keys(type.links).map((rel) => [rel, z.array(z.string())]),
   );
+  // Only types with link relations take a `links` parameter.
+  const linksField = z.object(linkShape).partial().optional();
+  type LinkFields = { links?: typeof linksField };
+  const linkFields: LinkFields = {};
+  if (Object.keys(linkShape).length > 0) {
+    linkFields.links = linksField;
+  }
   const fields = {
     title: z.string().min(1).max(300),
-    body: z.string().max(12000).optional(),
-    status: z
-      .enum(type.statuses as unknown as [string, ...string[]])
-      .optional(),
+    body: z.string().max(12_000).optional(),
+    status: z.enum(type.statuses).optional(),
     ...type.props.shape,
-    ...(Object.keys(linkShape).length
-      ? { links: z.object(linkShape).partial().optional() }
-      : {}),
+    ...linkFields,
+  };
+  const createParameters = z.object(fields);
+  const updateParameters = z
+    .object({ id, version: z.number().int(), ...fields })
+    .partial()
+    .required({
+      id: true,
+      version: true,
+    });
+  // Both tools share one implementation; create calls have no id or version.
+  type ToolArgs = Partial<z.input<typeof createParameters>> & {
+    id?: string;
+    version?: number;
   };
   const run =
-    (intent: "create" | "update") => async (a: Args, mutationId: string) => {
+    (intent: "create" | "update") =>
+    async (a: ToolArgs, mutationId: string) => {
       const { id, version, title, body, status, links, ...props } = a;
-      const patch = {
-        ...(title !== undefined ? { title: title as string } : {}),
-        ...(body !== undefined ? { body: body as string } : {}),
-        ...(status !== undefined ? { status: status as string } : {}),
-        props,
-      };
+      // Only fields the model passed go in the patch; the rest keep their values.
+      const patch: NodePatch = {};
+      if (title !== undefined) {
+        patch.title = title;
+      }
+      if (body !== undefined) {
+        patch.body = body;
+      }
+      if (status !== undefined) {
+        patch.status = status;
+      }
+      patch.props = props;
       const record: NodeRecord = store.saveNode({
         intent,
-        id: id as string | undefined,
+        id,
         type: name,
         patch,
-        links: links as Record<string, string[]> | undefined,
-        expectedVersion: intent === "create" ? 0 : (version as number),
+        links: links === undefined ? undefined : linkTargets(links),
+        expectedVersion: intent === "create" ? 0 : (version ?? 0),
         sourceId: await ctx.currentSource(),
         mutationId,
       });
@@ -277,28 +343,23 @@ function typeTools(ctx: ToolContext, name: string, type: NodeType) {
       return record;
     };
   const help = [type.describe, ...linkHelp(type)].join("\n");
-  const tools: ToolRegistration[] = [];
-  if (name !== "profile")
+  const tools: Array<ToolRegistration> = [];
+  if (name !== "profile") {
     tools.push(
       tool(
         `create_${name}`,
         `Create a new ${name}. ${help}`,
-        z.object(fields),
+        createParameters,
         run("create"),
         true,
       ),
     );
+  }
   tools.push(
     tool(
       `update_${name}`,
       `Update a ${name}. Pass the version you last saw. Omitted fields are kept; null clears a field that allows it. ${help}`,
-      z
-        .object({ id, version: z.number().int(), ...fields })
-        .partial()
-        .required({
-          id: true,
-          version: true,
-        }),
+      updateParameters,
       run("update"),
       true,
     ),
@@ -307,11 +368,11 @@ function typeTools(ctx: ToolContext, name: string, type: NodeType) {
 }
 
 /** All tools offered to the model. */
-export function toolsFor(ctx: ToolContext): ToolRegistration[] {
+export function toolsFor(ctx: ToolContext): Array<ToolRegistration> {
   return [
     ...sharedTools(ctx),
     ...ctx.registry.names.flatMap((name) =>
-      typeTools(ctx, name, ctx.registry.type(name)!),
+      typeTools(ctx, name, requireType(ctx.registry, name)),
     ),
   ];
 }

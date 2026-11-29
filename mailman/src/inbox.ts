@@ -1,14 +1,9 @@
 import { classify, summarize } from "./ai";
-import {
-  type Email,
-  type FastmailConfig,
-  forgetConfig,
-  getConfig,
-  getUnreadInboxEmails,
-  moveAndMarkRead,
-} from "./fastmail";
+import { forgetConfig, getConfig, getUnreadInboxEmails, moveAndMarkRead } from "./fastmail";
+import type { Email, FastmailConfig } from "./fastmail";
 import { sendNotification } from "./notify";
-import { type Category, decide, type Mailbox } from "./rules";
+import { decide } from "./rules";
+import type { Category, Mailbox } from "./rules";
 import { getSeen, markSeen } from "./state";
 
 // Everything learned about one email while processing it, written out as a single log entry.
@@ -17,7 +12,7 @@ type EmailLog = {
   from: string;
   subject: string;
   outcome?: "kept" | "moved" | "notified" | "error";
-  matches?: Category[];
+  matches?: Array<Category>;
   probabilities?: Partial<Record<Category, number>>;
   category?: Category;
   mailbox?: Mailbox;
@@ -28,9 +23,9 @@ type EmailLog = {
 // Sorts every unread inbox email that hasn't been handled on an earlier run.
 export async function processInbox(env: CloudflareBindings): Promise<void> {
   const config = await getConfig(env);
-  const emails = await getUnreadInboxEmails(env, config).catch(async (err) => {
+  const emails = await getUnreadInboxEmails(env, config).catch(async (error: unknown) => {
     await forgetConfig(env);
-    throw err;
+    throw error;
   });
   const seen = await getSeen(
     env,
@@ -38,14 +33,16 @@ export async function processInbox(env: CloudflareBindings): Promise<void> {
   );
 
   for (const email of emails) {
-    if (seen.has(email.id)) continue;
+    if (seen.has(email.id)) {
+      continue;
+    }
     const log: EmailLog = { emailId: email.id, from: email.from, subject: email.subject };
     try {
       await processEmail(env, config, email, log);
       console.log({ event: "email", ...log });
-    } catch (err) {
+    } catch (error) {
       log.outcome = "error";
-      log.error = err instanceof Error ? err.message : String(err);
+      log.error = error instanceof Error ? error.message : String(error);
       console.error({ event: "email", ...log });
     }
   }
@@ -80,10 +77,10 @@ async function processEmail(
 
   try {
     await moveAndMarkRead(env, config, email.id, action.mailbox);
-  } catch (err) {
+  } catch (error) {
     // A stale mailbox ID is the most likely cause, so look them up again next run.
     await forgetConfig(env);
-    throw err;
+    throw error;
   }
   log.outcome = action.notify ? "notified" : "moved";
 }

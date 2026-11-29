@@ -9,14 +9,14 @@ import {
 } from "../src/client/logic";
 import type { ChatMessage, StateResponse } from "../src/shared/contracts";
 
-const state = (...statuses: ChatMessage["status"][]) =>
+const state = (...statuses: Array<ChatMessage["status"]>) =>
   ({ messages: statuses.map((status) => ({ status })) }) as StateResponse;
 
 it("polls quickly only while a reply is in progress", () => {
   expect(pollInterval(null)).toBe(10_000);
   expect(pollInterval(state("done", "unanswered", "parked"))).toBe(10_000);
-  expect(pollInterval(state("done", "queued"))).toBe(2_000);
-  expect(pollInterval(state("running"))).toBe(2_000);
+  expect(pollInterval(state("done", "queued"))).toBe(2000);
+  expect(pollInterval(state("running"))).toBe(2000);
 });
 
 it("adds references once, up to five, and removes them", () => {
@@ -24,7 +24,9 @@ it("adds references once, up to five, and removes them", () => {
   let refs = addRef([], ref(1));
   refs = addRef(refs, ref(1));
   expect(refs).toEqual([ref(1)]);
-  for (let n = 2; n <= 7; n++) refs = addRef(refs, ref(n));
+  for (let n = 2; n <= 7; n++) {
+    refs = addRef(refs, ref(n));
+  }
   expect(refs.map((r) => r.id)).toEqual([
     "task_1",
     "task_2",

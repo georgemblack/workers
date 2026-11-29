@@ -72,9 +72,13 @@ function respond({ input }) {
       ),
     );
   const failed = results.find((r) => r.error);
-  if (failed) return reply("Error: " + failed.error);
+  if (failed) {
+    return reply("Error: " + failed.error);
+  }
   const step = steps[results.length];
-  if (!step) return reply("Saved the Millers.");
+  if (!step) {
+    return reply("Saved the Millers.");
+  }
   const [name, args] = step(results);
   return call("c-" + results.length, name, args);
 }
@@ -82,7 +86,7 @@ function respond({ input }) {
 let app;
 beforeAll(async () => {
   app = await createRuntime(respond);
-}, 30000);
+}, 30_000);
 afterAll(async () => {
   await app?.dispose();
 });
@@ -123,4 +127,4 @@ it("stores a family met at the park and shows it nested on the dashboard", async
     ["child_of", "Jude"],
     ["child_of", "Jonah"],
   ]);
-}, 60000);
+}, 60_000);

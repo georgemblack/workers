@@ -5,10 +5,10 @@ import {
   organizerInput,
   subtitle,
   validatePlan,
-  type DashboardItem,
-  type SavedPlan,
 } from "../src/dashboard";
-import { itemInput, type Item } from "../src/domain";
+import type { DashboardItem, SavedPlan } from "../src/dashboard";
+import { itemInput } from "../src/domain";
+import type { Item } from "../src/domain";
 const item = (id: string, data: Record<string, unknown> = {}): Item => ({
   ...itemInput.parse({ title: id, ...data }),
   id,
@@ -22,9 +22,9 @@ const saved = (groups: SavedPlan["plan"]["groups"]): SavedPlan => ({
   generated_at: now.toISOString(),
   plan: { groups },
 });
-const build = (items: Item[], plan: SavedPlan | null = null, at = now) =>
+const build = (items: Array<Item>, plan: SavedPlan | null = null, at = now) =>
   buildDashboard(items, defaultAreas, plan, "America/Chicago", at);
-const ids = (nodes: DashboardItem[]): unknown[] =>
+const ids = (nodes: Array<DashboardItem>): Array<unknown> =>
   nodes.map((n) => (n.children.length ? [n.id, ids(n.children)] : n.id));
 
 it("nests every sub-item under its parent, at any depth", () => {

@@ -1,3 +1,4 @@
+import { parseOwnJson } from "./store";
 import type { Store } from "./store";
 import type { Module } from "./modules/types";
 
@@ -31,7 +32,7 @@ export function today(timezone: string, now = new Date()) {
 /** System prompt sections, in order: rules, clock, profile, then each module. */
 export function sections(
   store: Store,
-  modules: Module[],
+  modules: Array<Module>,
   env: { TIMEZONE: string },
 ) {
   const date = () => today(env.TIMEZONE);
@@ -51,13 +52,17 @@ export function sections(
       key: "profile",
       render: () => store.getNode("profile")?.body || "(empty)",
     },
-    ...modules
-      .filter((module) => module.instructions)
-      .map((module) => ({
-        key: module.id,
-        render: () =>
-          `${module.instructions}\n\n${JSON.stringify(module.index(store, date()))}`,
-      })),
+    ...modules.flatMap((module) =>
+      module.instructions
+        ? [
+            {
+              key: module.id,
+              render: () =>
+                `${module.instructions}\n\n${JSON.stringify(module.index(store, date()))}`,
+            },
+          ]
+        : [],
+    ),
   ];
 }
 
@@ -90,7 +95,7 @@ export function messageText(
   capture: { text: string; source: string; created_at: string; refs: string },
   timezone: string,
 ) {
-  const refs = (JSON.parse(capture.refs) as string[])
+  const refs = parseOwnJson<Array<string>>(capture.refs)
     .map((id) => store.getNode(id))
     .filter((node) => node !== null)
     .map((node) => `Refers to: "${node.title}" (${node.id})`);

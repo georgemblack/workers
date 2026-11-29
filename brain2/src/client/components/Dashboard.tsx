@@ -28,6 +28,7 @@ export function Dashboard({
       <nav class="tabs">
         {state.tabs.map((t) => (
           <button
+            type="button"
             key={t.id}
             class={t.id === active && !detail ? "tab active" : "tab"}
             onClick={() => {

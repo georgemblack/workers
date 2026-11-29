@@ -29,13 +29,14 @@ it("escapes raw HTML and rejects executable Markdown links", () => {
 function openChat() {
   const elements = new Map<string, any>();
   const element = (id: string) => {
-    if (!elements.has(id))
+    if (!elements.has(id)) {
       elements.set(id, {
         value: "",
         innerHTML: "",
         open: false,
         requestSubmit: vi.fn(),
       });
+    }
     return elements.get(id);
   };
   const reply = "**Saved**\n\n- Buy diapers";

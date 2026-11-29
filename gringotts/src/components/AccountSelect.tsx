@@ -10,7 +10,14 @@ function AccountSelect({
   onSelect: (account: Account) => void;
 }) {
   return (
-    <Select value={value} onValueChange={(v) => onSelect(v as Account)}>
+    <Select<Account>
+      value={value}
+      onValueChange={(v) => {
+        if (v !== null) {
+          onSelect(v);
+        }
+      }}
+    >
       {Object.values(Account).map((account) => (
         <Select.Option key={account} value={account}>
           {AccountNames[account]}

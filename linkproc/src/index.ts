@@ -20,12 +20,12 @@ function isUrl(value: string): boolean {
   }
 }
 
-const KEEP_QUERY_HOSTS = ["youtube.com", "www.youtube.com", "youtu.be"];
+const KEEP_QUERY_HOSTS = new Set(["youtube.com", "www.youtube.com", "youtu.be"]);
 
 function sanitizeUrl(raw: string): string {
   const url = new URL(raw);
   url.hash = "";
-  if (!KEEP_QUERY_HOSTS.includes(url.hostname)) {
+  if (!KEEP_QUERY_HOSTS.has(url.hostname)) {
     url.search = "";
   }
   return url.toString();
@@ -68,7 +68,7 @@ async function fetchMetadata(
     return { title: null, description: null };
   }
 
-  const data = (await response.json()) as BrowserRenderingResponse;
+  const data = await response.json<BrowserRenderingResponse>();
   if (!data.success) {
     console.error(`Browser Rendering API failed for ${url}`);
     return { title: null, description: null };
@@ -85,9 +85,9 @@ async function fetchMetadata(
 }
 
 export default {
-  async queue(batch: MessageBatch, env: Env): Promise<void> {
+  async queue(batch: MessageBatch<QueueMessage>, env: Env): Promise<void> {
     for (const message of batch.messages) {
-      const { url: rawUrl, title: providedTitle } = message.body as QueueMessage;
+      const { url: rawUrl, title: providedTitle } = message.body;
       const url = sanitizeUrl(rawUrl);
       const { title: fetchedTitle, description } = await fetchMetadata(
         env.CF_ACCOUNT_ID,
@@ -106,4 +106,4 @@ export default {
       message.ack();
     }
   },
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<Env, QueueMessage>;

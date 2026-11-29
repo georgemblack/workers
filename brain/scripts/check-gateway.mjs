@@ -25,8 +25,9 @@ const platform = await getPlatformProxy({
 try {
   const ai = createBrainAI(platform.env.AI, "main");
   const model = ai("openai/gpt-6-luna");
-  if (model.api !== "openai-responses")
+  if (model.api !== "openai-responses") {
     throw new Error("Luna must use Responses for reasoning with tools");
+  }
   const context = {
     messages: [
       {
@@ -49,12 +50,14 @@ try {
     reasoning: "low",
     maxTokens: 1500,
   });
-  if (first.stopReason === "error") throw new Error(first.errorMessage);
+  if (first.stopReason === "error") {
+    throw new Error(first.errorMessage);
+  }
   const call = first.content.find((part) => part.type === "toolCall");
-  if (!call || call.name !== "lookup_item")
+  if (!call || call.name !== "lookup_item") {
     throw new Error("Expected a lookup_item tool call");
-  context.messages.push(first);
-  context.messages.push({
+  }
+  context.messages.push(first, {
     role: "toolResult",
     toolCallId: call.id,
     toolName: call.name,
@@ -76,13 +79,16 @@ try {
     reasoning: "low",
     maxTokens: 1500,
   });
-  if (final.stopReason === "error") throw new Error(final.errorMessage);
+  if (final.stopReason === "error") {
+    throw new Error(final.errorMessage);
+  }
   const text = final.content
     .filter((part) => part.type === "text")
     .map((part) => part.text)
     .join("\n");
-  if (!/baby supplies/i.test(text) || !/May 15,? 2027/.test(text))
+  if (!/baby supplies/i.test(text) || !/May 15,? 2027/.test(text)) {
     throw new Error("Expected supplied parent and timing in the final answer");
+  }
   console.log(
     JSON.stringify(
       {

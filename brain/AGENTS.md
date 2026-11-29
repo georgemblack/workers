@@ -2,7 +2,7 @@
 
 Personal Cloudflare Worker. All work for brain stays in this directory. Use pnpm and the cf CLI via package scripts; configure infrastructure in cloudflare.config.ts.
 
-- `pnpm run check`: TypeScript
+- `pnpm run check`: TypeScript and Oxlint (`pnpm run lint` runs Oxlint alone)
 - `pnpm run test`: SQLite consistency and search tests
 - `pnpm run dryrun`: cf bundle/deployment validation without deployment
 - `pnpm run dev`: local Worker; copy .dev.vars.example first

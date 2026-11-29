@@ -94,7 +94,7 @@ it("puts a household in no circle under everyone else", () => {
 });
 
 it("groups open follow-ups by person, newest first", () => {
-  const followup = (title: string, since: string, about: string[]) =>
+  const followup = (title: string, since: string, about: Array<string>) =>
     w.create("followup", title, { since }, { about });
   followup("Ask how the job interview went", "2026-11-10", [f.john.id]);
   followup("Ask about the new puppy", "2026-12-01", [f.millers.id]);
@@ -137,12 +137,13 @@ it("shows the newest dated entries, including household ones", () => {
     "Said they're done having kids",
     "2026-11-28",
   );
-  for (let i = 1; i <= 10; i++)
+  for (let i = 1; i <= 10; i++) {
     w.entry(
       [f.okafor.id],
       `Lunch ${i}`,
       `2026-10-${String(i).padStart(2, "0")}`,
     );
+  }
   const recent = view(store, today).recent;
   expect(recent).toHaveLength(10);
   expect(recent[0]).toMatchObject({
@@ -180,8 +181,12 @@ it("indexes the roster with households, circles and open follow-ups", () => {
   );
   w.entry([f.sam.id], "Moved in down the street", "2026-12-01");
   const index = people.index(store, today) as {
-    people: { name: string; household: string | null; circles: string[] }[];
-    followups: { about: string[] }[];
+    people: Array<{
+      name: string;
+      household: string | null;
+      circles: Array<string>;
+    }>;
+    followups: Array<{ about: Array<string> }>;
     truncated: boolean;
   };
   // Sam was mentioned most recently, so he comes first.
