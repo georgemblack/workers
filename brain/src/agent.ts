@@ -325,7 +325,7 @@ export class Brain extends DurableObject<Env> {
         {
           key: "clock",
           render: () =>
-            `Today: ${new Date().toLocaleDateString("en-CA", { timeZone: this.env.TIMEZONE })}. User timezone: ${this.env.TIMEZONE}.`,
+            `Today: ${Temporal.Now.plainDateISO(this.env.TIMEZONE)}. User timezone: ${this.env.TIMEZONE}.`,
         },
         {
           key: "known_context",

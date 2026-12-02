@@ -31,7 +31,7 @@
     "@types/node": "^26.6.6",
     "cf": "1.0.0-rc.2",
     "esbuild": "0.28.2",
-    "miniflare": "5.20261019.1-beta",
+    "miniflare": "5.20261118.0-beta",
     "oxlint": "1.95.0",
     "prettier": "^3.9.10",
     "tsrs": "7.1.0-beta.tsrs5",

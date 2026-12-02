@@ -3,7 +3,7 @@
     "target": "ES2023",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2023", "DOM"],
+    "lib": ["ES2023", "ESNext.Temporal", "DOM"],
     "types": ["@cloudflare/workers-types", "node"],
     "strict": true,
     "noEmit": true,

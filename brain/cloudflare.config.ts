@@ -6,7 +6,7 @@ export default defineConfig({
     name: "brain",
     entrypoint: "src/index.ts",
     compatibilityDate: "2026-10-23",
-    compatibilityFlags: ["nodejs_compat"],
+    compatibilityFlags: ["nodejs_compat", "temporal"],
     workersDev: true,
     previewUrls: false,
     observability: { enabled: true },

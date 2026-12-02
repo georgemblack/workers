@@ -11,7 +11,7 @@ type Task = NodeRecord & {
 };
 
 const daysBetween = (from: string, to: string) =>
-  Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+  Temporal.PlainDate.from(from).until(to).days;
 const parentOf = (task: NodeRecord) => task.links.parent?.[0];
 
 const priorityLevels = new Set(["high", "normal", "low"]);
@@ -58,8 +58,7 @@ export function subtitle(task: Task, today: string) {
     return "";
   }
   const days = daysBetween(today, due_date);
-  const date = new Date(due_date + "T12:00:00Z").toLocaleDateString("en-US", {
-    timeZone: "UTC",
+  const date = Temporal.PlainDate.from(due_date).toLocaleString("en-US", {
     weekday: days > 1 && days < 7 ? "short" : undefined,
     month: "short",
     day: "numeric",

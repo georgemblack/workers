@@ -2,27 +2,21 @@
 // event's original timezone offset came from.
 const CENTRAL_TIME_ZONE = "America/Chicago";
 
-// Returns the calendar day (e.g. "2026-07-12") for a moment in Central time.
-// Used to tell whether two moments fall on the same day.
-function centralDay(ms: number): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: CENTRAL_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(ms);
+// The calendar day a moment falls on in Central time.
+function centralDay(ms: number): Temporal.PlainDate {
+  return Temporal.Instant.fromEpochMilliseconds(ms)
+    .toZonedDateTimeISO(CENTRAL_TIME_ZONE)
+    .toPlainDate();
 }
 
 // "Today" when the moment is on the current Central day, otherwise the weekday
 // name (e.g. "Monday").
 export function centralStartDay(ms: number, now: number = Date.now()): string {
-  if (centralDay(ms) === centralDay(now)) {
+  const day = centralDay(ms);
+  if (day.equals(centralDay(now))) {
     return "Today";
   }
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: CENTRAL_TIME_ZONE,
-    weekday: "long",
-  }).format(ms);
+  return day.toLocaleString("en-US", { weekday: "long" });
 }
 
 // A 12-hour clock time in Central, formatted for display: minutes are dropped

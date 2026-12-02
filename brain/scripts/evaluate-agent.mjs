@@ -13,7 +13,7 @@ await writeFile(
     name: "brain-evaluation",
     account_id: "bc4564dd499c0a9b8a7bb79c9bd5ea6d",
     compatibility_date: "2026-10-23",
-    compatibility_flags: ["nodejs_compat"],
+    compatibility_flags: ["nodejs_compat", "temporal"],
     ai: { binding: "AI", remote: true },
   }),
 );

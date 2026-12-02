@@ -33,7 +33,7 @@ export async function createRuntime(respond) {
         modules: true,
         script: bundle.outputFiles[0].text,
         compatibilityDate: "2026-10-23",
-        compatibilityFlags: ["nodejs_compat"],
+        compatibilityFlags: ["nodejs_compat", "temporal"],
         bindings: {
           LOCAL_DEV: "true",
           ACCESS_AUD: "test",

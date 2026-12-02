@@ -5,7 +5,7 @@ export default defineConfig({
   worker: {
     name: "terminal",
     compatibilityDate: "2026-05-03",
-    compatibilityFlags: ["nodejs_compat"],
+    compatibilityFlags: ["nodejs_compat", "temporal"],
     entrypoint: "src/index.ts",
     workersDev: true,
     previewUrls: true,

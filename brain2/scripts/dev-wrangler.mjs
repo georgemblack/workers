@@ -14,7 +14,7 @@ await writeFile(
       main: "../src/index.ts",
       account_id: "bc4564dd499c0a9b8a7bb79c9bd5ea6d",
       compatibility_date: "2026-10-23",
-      compatibility_flags: ["nodejs_compat"],
+      compatibility_flags: ["nodejs_compat", "temporal"],
       ai: { binding: "AI", remote: true },
       durable_objects: { bindings: [{ name: "BRAIN", class_name: "Brain2" }] },
       migrations: [{ tag: "v1", new_sqlite_classes: ["Brain2"] }],

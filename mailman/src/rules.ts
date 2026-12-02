@@ -98,9 +98,7 @@ export function decide(matches: Set<Category>): Action | null {
 }
 
 function isWednesdayOrThursday(): boolean {
-  const weekday = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Chicago",
-    weekday: "short",
-  }).format(new Date());
-  return weekday === "Wed" || weekday === "Thu";
+  // Days of the week are numbered from Monday (1), so Wednesday is 3 and Thursday is 4.
+  const { dayOfWeek } = Temporal.Now.plainDateISO("America/Chicago");
+  return dayOfWeek === 3 || dayOfWeek === 4;
 }

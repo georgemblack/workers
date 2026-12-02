@@ -82,16 +82,15 @@ export function organizerInput(
     previous_plan: previous,
   };
 }
+/** The calendar day (YYYY-MM-DD) that a moment falls on in the given timezone. */
 function localDate(now: Date, timezone: string) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+  return Temporal.Instant.fromEpochMilliseconds(now.getTime())
+    .toZonedDateTimeISO(timezone)
+    .toPlainDate()
+    .toString();
 }
 const daysBetween = (from: string, to: string) =>
-  Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+  Temporal.PlainDate.from(from).until(to).days;
 /** A short, readable timing line such as "By Nov 30" or "Mid-November". */
 export function subtitle(item: Item, today: string) {
   if (item.target) {
@@ -101,17 +100,13 @@ export function subtitle(item: Item, today: string) {
     return "";
   }
   const days = daysBetween(today, item.due_date);
-  const date = new Date(item.due_date + "T12:00:00Z").toLocaleDateString(
-    "en-US",
-    {
-      timeZone: "UTC",
-      weekday: days > 1 && days < 7 ? "short" : undefined,
-      month: "short",
-      day: "numeric",
-      year:
-        item.due_date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
-    },
-  );
+  const date = Temporal.PlainDate.from(item.due_date).toLocaleString("en-US", {
+    weekday: days > 1 && days < 7 ? "short" : undefined,
+    month: "short",
+    day: "numeric",
+    year:
+      item.due_date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
+  });
   if (item.status === "waiting") {
     return days <= 0 ? "Follow up now" : `Follow up ${date}`;
   }

@@ -26,7 +26,10 @@ You cannot browse, send messages or act outside this app.`;
 
 /** Today's date (YYYY-MM-DD) in the user's timezone. */
 export function today(timezone: string, now = new Date()) {
-  return now.toLocaleDateString("en-CA", { timeZone: timezone });
+  return Temporal.Instant.fromEpochMilliseconds(now.getTime())
+    .toZonedDateTimeISO(timezone)
+    .toPlainDate()
+    .toString();
 }
 
 /** System prompt sections, in order: rules, clock, profile, then each module. */
@@ -41,11 +44,9 @@ export function sections(
     {
       key: "clock",
       render: () => {
-        const weekday = new Date().toLocaleDateString("en-US", {
-          timeZone: env.TIMEZONE,
-          weekday: "long",
-        });
-        return `Today: ${date()} (${weekday}). User timezone: ${env.TIMEZONE}.`;
+        const now = Temporal.Now.plainDateISO(env.TIMEZONE);
+        const weekday = now.toLocaleString("en-US", { weekday: "long" });
+        return `Today: ${now} (${weekday}). User timezone: ${env.TIMEZONE}.`;
       },
     },
     {
@@ -72,21 +73,10 @@ export function sections(
  * not be UTC, which is already tomorrow on a US evening.
  */
 export function localTime(iso: string, timezone: string) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-      weekday: "long",
-    })
-      .formatToParts(new Date(iso))
-      .map((part) => [part.type, part.value]),
-  );
-  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute} (${parts.weekday})`;
+  const local = Temporal.Instant.from(iso).toZonedDateTimeISO(timezone);
+  const time = local.toPlainTime().toString({ smallestUnit: "minute" });
+  const weekday = local.toLocaleString("en-US", { weekday: "long" });
+  return `${local.toPlainDate()} ${time} (${weekday})`;
 }
 
 /** The text handed to Pi for one message, with any records the user pointed at. */

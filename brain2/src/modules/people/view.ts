@@ -38,7 +38,7 @@ export function nextBirthday(birthday: string, today: string) {
   return on(year) >= today ? on(year) : on(year + 1);
 }
 const daysBetween = (from: string, to: string) =>
-  Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+  Temporal.PlainDate.from(from).until(to).days;
 const kind = (node: NodeRecord) => stringProp(node, "kind");
 const newest = (list: Array<{ since: string }>) =>
   list.reduce((max, f) => (f.since > max ? f.since : max), "");
