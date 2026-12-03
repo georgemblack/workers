@@ -13,6 +13,7 @@ export const EVENT_NAMES: Record<ActivityEvent["event"], string> = {
   passkey_added: "Passkeys added",
   passkey_deleted: "Passkeys deleted",
   client_created: "Clients created",
+  client_updated: "Clients edited",
   client_deleted: "Clients deleted",
 };
 
@@ -100,6 +101,8 @@ function summary(entry: ActivityEvent): string {
       return `Deleted ${passkeyInSentence(entry.details.passkey)}`;
     case "client_created":
       return `Created client ${entry.details.name}`;
+    case "client_updated":
+      return `Edited client ${entry.details.name}`;
     case "client_deleted":
       return `Deleted client ${entry.details.name}`;
   }
@@ -156,6 +159,20 @@ function details(entry: ActivityEvent): Array<[string, ReactNode]> {
             : "Sign out everywhere button",
         ],
       ];
+    case "client_updated":
+      return [
+        ["Client", entry.details.name],
+        [
+          "Client ID",
+          <Text key="client-id" variant="mono">
+            {entry.details.client_id}
+          </Text>,
+        ],
+        [
+          "Changed",
+          entry.details.changed.map((field) => CLIENT_FIELD_NAMES.get(field) ?? field).join(", "),
+        ],
+      ];
     case "client_created":
     case "client_deleted":
       return [
@@ -169,6 +186,15 @@ function details(entry: ActivityEvent): Array<[string, ReactNode]> {
       ];
   }
 }
+
+// What each editable client field is called in the "Changed" detail.
+const CLIENT_FIELD_NAMES = new Map([
+  ["name", "Name"],
+  ["email", "Email"],
+  ["redirect_uris", "Redirect URIs"],
+  ["post_logout_redirect_uris", "Post-logout redirect URIs"],
+  ["signing_alg", "Signing algorithm"],
+]);
 
 // e.g. "Toronto, Ontario, CA". Null when Cloudflare didn't know.
 function place(entry: ActivityEntry): string | null {

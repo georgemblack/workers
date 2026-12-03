@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
-import type { JWTPayload } from "jose";
+import type { JWTPayload, errors } from "jose";
 import { logEvent } from "../audit";
 import {
   consumeAuthCode,
@@ -11,7 +11,8 @@ import {
   putRefreshToken,
 } from "../storage";
 import type { AuthCodeRecord, Client } from "../storage";
-import { loadSigningKey, signJwt } from "../keys";
+import { DEFAULT_SIGNING_ALG, isSigningAlg, loadKeyring } from "../keys";
+import type { SigningAlg } from "../keys";
 import {
   clearTxCookie,
   destroySession,
@@ -44,6 +45,7 @@ type Ctx = Context<{ Bindings: Cloudflare.Env }>;
 export const oidc = new Hono<{ Bindings: Cloudflare.Env }>();
 
 oidc.get("/.well-known/openid-configuration", async (c) => {
+  const keyring = await loadKeyring(c.env);
   return c.json({
     issuer: ISSUER,
     authorization_endpoint: `${ISSUER}/authorize`,
@@ -55,7 +57,7 @@ oidc.get("/.well-known/openid-configuration", async (c) => {
     response_modes_supported: ["query"],
     grant_types_supported: ["authorization_code", "refresh_token"],
     subject_types_supported: ["public"],
-    id_token_signing_alg_values_supported: ["ES256"],
+    id_token_signing_alg_values_supported: keyring.signingAlgs(),
     scopes_supported: ["openid", "profile", "email", "groups", "offline_access"],
     token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
     code_challenge_methods_supported: ["S256"],
@@ -84,8 +86,8 @@ oidc.get("/.well-known/openid-configuration", async (c) => {
 });
 
 oidc.get("/.well-known/jwks.json", async (c) => {
-  const key = await loadSigningKey(c.env);
-  return c.json({ keys: [key.publicJwk] });
+  const keyring = await loadKeyring(c.env);
+  return c.json(keyring.publicJwks());
 });
 
 oidc.get("/authorize", async (c) => {
@@ -347,8 +349,9 @@ async function issueTokens(
     nonce?: string;
   },
 ): Promise<Response> {
-  const access_token = await signJwt(
-    c.env,
+  const keyring = await loadKeyring(c.env);
+  const alg = signingAlgFor(args.client);
+  const access_token = await keyring.sign(
     {
       iss: ISSUER,
       sub: args.sub,
@@ -357,6 +360,7 @@ async function issueTokens(
       token_use: "access",
     },
     ACCESS_TOKEN_TTL_SECONDS,
+    alg,
   );
 
   const id_token_payload: IdTokenPayload = {
@@ -369,7 +373,7 @@ async function issueTokens(
     id_token_payload.nonce = args.nonce;
   }
   Object.assign(id_token_payload, claimsForScope(c.env, args.scope, args.client));
-  const id_token = await signJwt(c.env, id_token_payload, ID_TOKEN_TTL_SECONDS);
+  const id_token = await keyring.sign(id_token_payload, ID_TOKEN_TTL_SECONDS, alg);
 
   let refresh_token: string | undefined;
   if (args.scope.split(" ").includes("offline_access")) {
@@ -405,6 +409,17 @@ async function issueTokens(
       pragma: "no-cache",
     },
   });
+}
+
+// The algorithm to sign a client's tokens with. A client set to an algorithm
+// the idp doesn't know is a mistake in the database, so it's an error rather
+// than quietly falling back to the default.
+function signingAlgFor(client: Client): SigningAlg {
+  const alg = client.signing_alg ?? DEFAULT_SIGNING_ALG;
+  if (!isSigningAlg(alg)) {
+    throw new Error(`client ${client.client_id} has an unknown signing_alg: ${alg}`);
+  }
+  return alg;
 }
 
 // The claims about the user that the requested scopes grant.
@@ -464,13 +479,9 @@ async function userinfo(c: Ctx): Promise<Response> {
   }
   const token = auth.slice(7);
   let payload: JWTPayload;
+  const keyring = await loadKeyring(c.env);
   try {
-    const { jwtVerify } = await import("jose");
-    const key = await loadSigningKey(c.env);
-    const { payload: p } = await jwtVerify(token, key.publicKey, {
-      issuer: ISSUER,
-    });
-    payload = p;
+    ({ payload } = await keyring.verify(token, { issuer: ISSUER }));
   } catch {
     return invalidToken("token verification failed");
   }
@@ -561,14 +572,12 @@ async function checkIdTokenHint(
   if (!token) {
     return null;
   }
-  const { jwtVerify, errors } = await import("jose");
-  const JWTExpiredError = errors.JWTExpired;
-  const key = await loadSigningKey(env);
+  const keyring = await loadKeyring(env);
   let claims: JWTPayload;
   try {
-    ({ payload: claims } = await jwtVerify(token, key.publicKey, { issuer: ISSUER }));
+    ({ payload: claims } = await keyring.verify(token, { issuer: ISSUER }));
   } catch (error) {
-    if (!(error instanceof JWTExpiredError)) {
+    if (!isExpiredError(error)) {
       return "invalid";
     }
     claims = error.payload;
@@ -581,4 +590,13 @@ async function checkIdTokenHint(
     return "invalid";
   }
   return { sub: claims.sub, aud };
+}
+
+function isExpiredError(error: unknown): error is errors.JWTExpired {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "ERR_JWT_EXPIRED"
+  );
 }

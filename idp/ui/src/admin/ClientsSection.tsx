@@ -2,26 +2,30 @@ import { Button, Collapsible, Empty, InlineCopyText, LayerCard, Text } from "@cl
 import { CaretDownIcon, PlugsConnectedIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { errorMessage, deleteClient } from "../api";
-import type { Client } from "../api";
+import type { Client, SigningOptions } from "../api";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { EditClientDialog } from "./EditClientDialog";
 import { NewClientDialog } from "./NewClientDialog";
-import { LabeledValue, RowText, SectionHeader, formatDate } from "./shared";
+import { LabeledValue, RowText, SectionHeader, describeSigningAlg, formatDate } from "./shared";
 import type { Notify } from "./shared";
 
 // The list of OIDC clients. Each row shows the basics; clicking it opens the
-// rest of the client's details, including Delete.
+// rest of the client's details, including Edit and Delete.
 export function ClientsSection({
   clients,
   defaultEmail,
+  signing,
   onChange,
   notify,
 }: {
   clients: Array<Client>;
   defaultEmail: string;
+  signing: SigningOptions;
   onChange: () => void;
   notify: Notify;
 }) {
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Client | null>(null);
   const [deleting, setDeleting] = useState<Client | null>(null);
 
   async function remove(client: Client) {
@@ -60,6 +64,8 @@ export function ClientsSection({
               key={client.client_id}
               client={client}
               defaultEmail={defaultEmail}
+              signing={signing}
+              onEdit={() => setEditing(client)}
               onDelete={() => setDeleting(client)}
             />
           ))}
@@ -69,8 +75,19 @@ export function ClientsSection({
       <NewClientDialog
         open={creating}
         defaultEmail={defaultEmail}
+        signing={signing}
         onClose={() => setCreating(false)}
         onCreated={onChange}
+      />
+      <EditClientDialog
+        client={editing}
+        defaultEmail={defaultEmail}
+        signing={signing}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          notify("success", `Saved ${editing?.name ?? "the client"}.`);
+          onChange();
+        }}
       />
       <ConfirmDialog
         open={deleting !== null}
@@ -91,10 +108,14 @@ export function ClientsSection({
 function ClientRow({
   client,
   defaultEmail,
+  signing,
+  onEdit,
   onDelete,
 }: {
   client: Client;
   defaultEmail: string;
+  signing: SigningOptions;
+  onEdit: () => void;
   onDelete: () => void;
 }) {
   return (
@@ -131,12 +152,18 @@ function ClientRow({
             <UrlList urls={client.post_logout_redirect_uris} />
           </LabeledValue>
           <LabeledValue label="Auth method">{client.token_endpoint_auth_method}</LabeledValue>
+          <LabeledValue label="Signing algorithm">
+            {describeSigningAlg(client.signing_alg, signing)}
+          </LabeledValue>
           <LabeledValue label="Client secret">
             {client.has_secret ? "Set (shown only when created)" : "None (public client)"}
           </LabeledValue>
           <LabeledValue label="Created">{formatDate(client.created_at)}</LabeledValue>
         </dl>
-        <div>
+        <div className="flex gap-2">
+          <Button size="sm" onClick={onEdit}>
+            Edit client
+          </Button>
           <Button size="sm" variant="secondary-destructive" onClick={onDelete}>
             Delete client
           </Button>

@@ -8,6 +8,7 @@ It lives at [idp.george.black](https://idp.george.black). Everything below is ho
 
 ```sh
 pnpm run check
+pnpm run test
 pnpm run deploy
 ```
 
@@ -45,6 +46,19 @@ Registration is closed by default, even while signed in. To add a passkey (a new
 2. Give it a name and the app's redirect URL(s).
 3. Copy the client ID and secret into the app. The secret is only shown once; if you lose it, delete the client and make a new one.
 
+To change a client's name, email, redirect URLs or signing algorithm later, open it in the list and click **Edit client**. Its ID, secret and auth method can't be changed.
+
+## Signing algorithms
+
+Each client's tokens are signed with one algorithm:
+
+- **ES256**, the default. Every OIDC library supports it.
+- **ML-DSA-44**, post-quantum ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)). Few OIDC libraries support it yet, so check the app's library before switching it. Tokens are about 3.5 KB, so an app that keeps them in a cookie may break.
+
+Pick one per client in the admin page; clients left on "Default" use ES256. Both public keys are always published at `/.well-known/jwks.json`, and apps find the right one by the `kid` in each token's header. Switching a client is safe both ways: tokens it already has keep working until they expire.
+
+ML-DSA needs the `webcrypto_modern_algorithms` compatibility flag, set in `cloudflare.config.ts`.
+
 ## Activity log
 
 [/admin/activity](https://idp.george.black/admin/activity) lists successful sign-ins (with a passkey, and into each app), sign-outs, and changes to passkeys and clients, newest first. Click an entry to see where it came from: IP address, approximate location, network, and browser. Entries are kept for 90 days.
@@ -55,18 +69,20 @@ Opening registration with `pnpm run registration:open` changes the database dire
 
 These are set on the worker, not stored in the repo. Changing one takes effect right away, with no deploy needed.
 
-| Secret           | What it is                        | Changing it means…                                                           |
-| ---------------- | --------------------------------- | ---------------------------------------------------------------------------- |
-| `SIGNING_JWK`    | The key that signs sign-in tokens | Tokens already handed out stop working, so apps may ask you to sign in again |
-| `SESSION_SECRET` | Signs your browser session        | You're signed out of the idp                                                 |
-| `USER_EMAIL`     | The email address apps receive    | Apps see the new email next sign-in                                          |
-| `BRRR_URL`       | Brrr webhook for sign-in alerts   | Sign-in push notifications go to the new URL                                 |
+| Secret              | What it is                                         | Changing it means…                                                                                |
+| ------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `SIGNING_JWK`       | The ES256 key that signs sign-in tokens            | Tokens already handed out stop working, so apps may ask you to sign in again                      |
+| `SIGNING_JWK_MLDSA` | The ML-DSA-44 key, for clients set to it. Optional | Same, for those clients. If it's removed, those clients can't sign in until they're switched back |
+| `SESSION_SECRET`    | Signs your browser session                         | You're signed out of the idp                                                                      |
+| `USER_EMAIL`        | The email address apps receive                     | Apps see the new email next sign-in                                                               |
+| `BRRR_URL`          | Brrr webhook for sign-in alerts                    | Sign-in push notifications go to the new URL                                                      |
 
 To set or change one:
 
 ```sh
-# Signing key
+# Signing keys
 cf workers secrets update SIGNING_JWK --worker idp --type secret_text --text "$(pnpm -s run keygen)"
+cf workers secrets update SIGNING_JWK_MLDSA --worker idp --type secret_text --text "$(pnpm -s run keygen ML-DSA-44)"
 
 # Session secret
 cf workers secrets update SESSION_SECRET --worker idp --type secret_text --text "$(openssl rand -hex 32)"

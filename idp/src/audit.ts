@@ -16,6 +16,10 @@ export type AuditEvent =
   | { event: "passkey_added"; details: { passkey: string | null; credential_id: string } }
   | { event: "passkey_deleted"; details: { passkey: string | null; credential_id: string } }
   | { event: "client_created"; details: { client_id: string; name: string } }
+  | {
+      event: "client_updated";
+      details: { client_id: string; name: string; changed: Array<string> };
+    }
   | { event: "client_deleted"; details: { client_id: string; name: string } };
 
 // Every event name, for checking the filter on the activity page. Listing them
@@ -28,6 +32,7 @@ const EVENT_NAMES: Record<AuditEvent["event"], true> = {
   passkey_added: true,
   passkey_deleted: true,
   client_created: true,
+  client_updated: true,
   client_deleted: true,
 };
 

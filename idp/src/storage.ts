@@ -10,6 +10,8 @@ export interface Client {
   token_endpoint_auth_method: "client_secret_basic" | "client_secret_post" | "none";
   // Null for clients created before emails were stored per client.
   email: string | null;
+  // The algorithm this client's tokens are signed with. Null means the default.
+  signing_alg: string | null;
   created_at: string;
 }
 
@@ -21,6 +23,7 @@ interface ClientRow {
   post_logout_redirect_uris: string;
   token_endpoint_auth_method: Client["token_endpoint_auth_method"];
   email: string | null;
+  signing_alg: string | null;
   created_at: string;
 }
 
@@ -33,6 +36,7 @@ function rowToClient(row: ClientRow): Client {
     post_logout_redirect_uris: parseOwnJson<Array<string>>(row.post_logout_redirect_uris),
     token_endpoint_auth_method: row.token_endpoint_auth_method,
     email: row.email,
+    signing_alg: row.signing_alg,
     created_at: row.created_at,
   };
 }
@@ -62,12 +66,13 @@ export async function createClient(
     post_logout_redirect_uris: Array<string>;
     token_endpoint_auth_method: Client["token_endpoint_auth_method"];
     email: string;
+    signing_alg: string | null;
   },
 ): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO clients (client_id, client_secret_hash, name, redirect_uris, post_logout_redirect_uris, token_endpoint_auth_method, email)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO clients (client_id, client_secret_hash, name, redirect_uris, post_logout_redirect_uris, token_endpoint_auth_method, email, signing_alg)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       input.client_id,
@@ -77,6 +82,40 @@ export async function createClient(
       JSON.stringify(input.post_logout_redirect_uris),
       input.token_endpoint_auth_method,
       input.email,
+      input.signing_alg,
+    )
+    .run();
+}
+
+// The parts of a client that can be changed after it's created. The ID,
+// secret and auth method stay as they were.
+export interface ClientChanges {
+  name: string;
+  redirect_uris: Array<string>;
+  post_logout_redirect_uris: Array<string>;
+  // Null keeps using the default email.
+  email: string | null;
+  signing_alg: string | null;
+}
+
+export async function updateClient(
+  db: D1Database,
+  clientId: string,
+  changes: ClientChanges,
+): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE clients
+        SET name = ?, redirect_uris = ?, post_logout_redirect_uris = ?, email = ?, signing_alg = ?
+        WHERE client_id = ?`,
+    )
+    .bind(
+      changes.name,
+      JSON.stringify(changes.redirect_uris),
+      JSON.stringify(changes.post_logout_redirect_uris),
+      changes.email,
+      changes.signing_alg,
+      clientId,
     )
     .run();
 }

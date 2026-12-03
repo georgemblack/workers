@@ -19,16 +19,30 @@ export interface Client {
   post_logout_redirect_uris: Array<string>;
   token_endpoint_auth_method: string;
   email: string | null;
+  // The algorithm the client's tokens are signed with. Null means the default.
+  signing_alg: string | null;
   created_at: string;
   has_secret: boolean;
 }
 
-interface NewClient {
+// The parts of a client that can be changed after it's created. An empty
+// email keeps an older client on the default email.
+export interface ClientFields {
   name: string;
   email: string;
   redirect_uris: Array<string>;
   post_logout_redirect_uris: Array<string>;
+  signing_alg: string | null;
+}
+
+interface NewClient extends ClientFields {
   token_endpoint_auth_method: string;
+}
+
+// The signing algorithms a client can be set to, and the one used when it isn't set.
+export interface SigningOptions {
+  algs: Array<string>;
+  defaultAlg: string;
 }
 
 export interface CreatedClient {
@@ -57,6 +71,10 @@ export type ActivityEvent =
   | { event: "passkey_added"; details: { passkey: string | null; credential_id: string } }
   | { event: "passkey_deleted"; details: { passkey: string | null; credential_id: string } }
   | { event: "client_created"; details: { client_id: string; name: string } }
+  | {
+      event: "client_updated";
+      details: { client_id: string; name: string; changed: Array<string> };
+    }
   | { event: "client_deleted"; details: { client_id: string; name: string } };
 
 export type ActivityEntry = ActivityEvent & {
@@ -81,6 +99,7 @@ const ERROR_MESSAGES = new Map([
     "Passkey registration is closed. Run `pnpm run registration:open` and try again.",
   ],
   ["unauthorized", "You're signed out. Sign in and try again."],
+  ["not_found", "That no longer exists. Reload the page."],
   ["bootstrap_required", "The bootstrap secret is missing or wrong."],
   ["no_credentials_registered", "No passkeys are registered yet."],
   ["cannot_delete_last_credential", "You can't delete your only passkey."],
@@ -129,10 +148,22 @@ function postJson<T>(url: string, data?: unknown, headers: Record<string, string
 export const getAuthState = () => request<AuthState>("/api/auth/state");
 
 export const listClients = () =>
-  request<{ clients: Array<Client>; default_email: string }>("/api/admin/clients");
+  request<{
+    clients: Array<Client>;
+    default_email: string;
+    signing_algs: Array<string>;
+    default_signing_alg: string;
+  }>("/api/admin/clients");
 
 export const createClient = (client: NewClient) =>
   postJson<CreatedClient>("/api/admin/clients", client);
+
+export const updateClient = (id: string, fields: ClientFields) =>
+  request(`/api/admin/clients/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(fields),
+  });
 
 export const deleteClient = (id: string) =>
   request(`/api/admin/clients/${encodeURIComponent(id)}`, { method: "DELETE" });

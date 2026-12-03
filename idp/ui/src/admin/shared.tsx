@@ -1,5 +1,6 @@
-import { Button, Dialog, Text } from "@cloudflare/kumo";
+import { Button, Dialog, Select, Text } from "@cloudflare/kumo";
 import type { ReactNode } from "react";
+import type { SigningOptions } from "../api";
 
 // Shared building blocks for the admin page.
 
@@ -75,6 +76,50 @@ export function DialogActions({ children }: { children: ReactNode }) {
       <Dialog.Close render={(props) => <Button {...props}>Cancel</Button>} />
       {children}
     </div>
+  );
+}
+
+// What each signing algorithm is called in the admin page.
+const SIGNING_ALG_NAMES = new Map([
+  ["ES256", "ES256 (elliptic curve)"],
+  ["ML-DSA-44", "ML-DSA-44 (post-quantum)"],
+]);
+
+// Kumo's Select needs a string value, so "default" stands in for null.
+const DEFAULT_ALG_VALUE = "default";
+
+export function signingAlgName(alg: string): string {
+  return SIGNING_ALG_NAMES.get(alg) ?? alg;
+}
+
+// A client's signing algorithm, e.g. "ES256 (elliptic curve), the default".
+export function describeSigningAlg(alg: string | null, signing: SigningOptions): string {
+  return alg ? signingAlgName(alg) : `${signingAlgName(signing.defaultAlg)}, the default`;
+}
+
+// Picks a client's signing algorithm. `value` is null for the default.
+export function SigningAlgSelect({
+  value,
+  signing,
+  onChange,
+}: {
+  value: string | null;
+  signing: SigningOptions;
+  onChange: (alg: string | null) => void;
+}) {
+  const items = new Map([[DEFAULT_ALG_VALUE, `Default (${signing.defaultAlg})`]]);
+  for (const alg of signing.algs) {
+    items.set(alg, signingAlgName(alg));
+  }
+  return (
+    <Select
+      label="Token signing algorithm"
+      description="Only switch an app to ML-DSA once its OIDC library supports it."
+      className="w-full"
+      value={value ?? DEFAULT_ALG_VALUE}
+      onValueChange={(next) => onChange(!next || next === DEFAULT_ALG_VALUE ? null : next)}
+      items={Object.fromEntries(items)}
+    />
   );
 }
 

@@ -6,6 +6,7 @@
     "deploy": "pnpm run build:ui && cf deploy",
     "dryrun": "pnpm run build:ui && cf deploy --dry-run",
     "check": "vp check",
+    "test": "vp test run",
     "typegen": "cf workers types",
     "db:migrate:local": "cf d1 migrations apply 8bd2f6a9-bf22-4d19-aba5-a387aa9d3407 --local",
     "db:migrate": "cf d1 migrations apply 8bd2f6a9-bf22-4d19-aba5-a387aa9d3407",

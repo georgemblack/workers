@@ -1,7 +1,7 @@
 import { Loader } from "@cloudflare/kumo";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, errorMessage, listClients, listCredentials } from "../api";
-import type { Client, Credential } from "../api";
+import type { Client, Credential, SigningOptions } from "../api";
 import { ClientsSection } from "../admin/ClientsSection";
 import { PasskeysSection } from "../admin/PasskeysSection";
 import { SessionsSection } from "../admin/SessionsSection";
@@ -12,6 +12,7 @@ import { mount } from "../mount";
 interface Data {
   clients: Array<Client>;
   defaultEmail: string;
+  signing: SigningOptions;
   credentials: Array<Credential>;
 }
 
@@ -20,6 +21,7 @@ async function fetchData(): Promise<Data> {
   return {
     clients: clients.clients,
     defaultEmail: clients.default_email,
+    signing: { algs: clients.signing_algs, defaultAlg: clients.default_signing_alg },
     credentials: credentials.credentials,
   };
 }
@@ -54,6 +56,7 @@ function Admin() {
           <ClientsSection
             clients={data.clients}
             defaultEmail={data.defaultEmail}
+            signing={data.signing}
             onChange={load}
             notify={notify}
           />

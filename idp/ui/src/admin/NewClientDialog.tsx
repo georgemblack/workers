@@ -11,8 +11,8 @@ import {
 } from "@cloudflare/kumo";
 import { useState } from "react";
 import { errorMessage, createClient } from "../api";
-import type { CreatedClient } from "../api";
-import { DialogActions, DialogHeader, LabeledValue } from "./shared";
+import type { CreatedClient, SigningOptions } from "../api";
+import { DialogActions, DialogHeader, LabeledValue, SigningAlgSelect } from "./shared";
 
 type Kind = "access" | "other";
 
@@ -38,15 +38,18 @@ function accessCallback(team: string): string {
   return `https://${name}.cloudflareaccess.com/cdn-cgi/access/callback`;
 }
 
-// The "New client" dialog. Clients can't be edited once created.
+// The "New client" dialog. Its ID, secret and auth method can't be changed
+// afterwards; everything else can, with the Edit button.
 export function NewClientDialog({
   open,
   defaultEmail,
+  signing,
   onClose,
   onCreated,
 }: {
   open: boolean;
   defaultEmail: string;
+  signing: SigningOptions;
   onClose: () => void;
   onCreated: () => void;
 }) {
@@ -66,6 +69,7 @@ export function NewClientDialog({
         <NewClientForm
           key={formKey}
           defaultEmail={defaultEmail}
+          signing={signing}
           onCreated={onCreated}
           onDone={onClose}
         />
@@ -77,10 +81,12 @@ export function NewClientDialog({
 // Access clients only need team names; other apps need full redirect URIs.
 function NewClientForm({
   defaultEmail,
+  signing,
   onCreated,
   onDone,
 }: {
   defaultEmail: string;
+  signing: SigningOptions;
   onCreated: () => void;
   onDone: () => void;
 }) {
@@ -91,6 +97,7 @@ function NewClientForm({
   const [redirects, setRedirects] = useState("");
   const [logoutRedirects, setLogoutRedirects] = useState("");
   const [method, setMethod] = useState("client_secret_basic");
+  const [signingAlg, setSigningAlg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedClient | null>(null);
@@ -113,6 +120,7 @@ function NewClientForm({
           redirect_uris: redirectUris,
           post_logout_redirect_uris: isAccess ? [] : lines(logoutRedirects),
           token_endpoint_auth_method: method,
+          signing_alg: signingAlg,
         }),
       );
       onCreated();
@@ -186,6 +194,7 @@ function NewClientForm({
         onValueChange={(value) => setMethod(value ?? "client_secret_basic")}
         items={AUTH_METHODS}
       />
+      <SigningAlgSelect value={signingAlg} signing={signing} onChange={setSigningAlg} />
       <DialogActions>
         <Button variant="primary" loading={busy} onClick={() => void submit()}>
           Create
