@@ -17,3 +17,13 @@ body {
   bottom: calc(5rem + env(safe-area-inset-bottom));
   z-index: 20;
 }
+
+/* iPhone Safari zooms in on any text field smaller than 16px when it's
+   tapped. Kumo's fields are smaller, so use 16px on touch screens. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
