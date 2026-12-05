@@ -50,6 +50,19 @@
         "8793"
       ],
       "port": 8793
+    },
+    {
+      "name": "blackmarket",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "blackmarket",
+        "run",
+        "dev",
+        "--port",
+        "8794"
+      ],
+      "port": 8794
     }
   ]
 }

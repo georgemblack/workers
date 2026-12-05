@@ -9,6 +9,7 @@ This project is a monorepo containing personal Cloudflare workers. Each top-leve
 * `goblin`: Queue consumer that generates merchant suggestions for gringotts transactions via Workers AI
 * `tacklebox`: Static landing page for tackleboxapp.net
 * `terminal`: Hono API that stores data in D1 and exposes an aggregated view for a terminal display
+* `blackmarket`: Allowance economy for the kids (paychecks, taxes, chores and a pretend stock market), with a React admin UI
 
 Each project has it's own `AGENTS.md` with unqiue instructions.
 

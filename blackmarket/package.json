@@ -1,0 +1,54 @@
+{
+  "name": "blackmarket",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm run build:ui && cf dev",
+    "dev:ui": "vp dev ui",
+    "build:ui": "vp build ui",
+    "deploy": "pnpm run build:ui && cf deploy",
+    "dryrun": "pnpm run build:ui && cf deploy --dry-run",
+    "check": "vp check",
+    "test": "vp test run",
+    "typegen": "cf workers types",
+    "db:migrate:local": "cf d1 migrations apply e379887e-8af1-4654-81e3-c3f53085bec5 --local",
+    "db:migrate": "cf d1 migrations apply e379887e-8af1-4654-81e3-c3f53085bec5"
+  },
+  "dependencies": {
+    "@cloudflare/kumo": "2.19.0",
+    "@phosphor-icons/react": "2.1.10",
+    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-router": "^1.170.46",
+    "echarts": "^6.1.0",
+    "hono": "^4.13.23",
+    "jose": "^6.2.19",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/oxlint-config": "0.2.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "^25.9.12",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "cf": "1.0.0-rc.2",
+    "tailwindcss": "4.3.5",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "vite-plus": "1.8.0",
+    "wrangler": "^4.171.0"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "11.24.0",
+      "onFail": "download"
+    },
+    "runtime": {
+      "name": "node",
+      "version": "26.13.1",
+      "onFail": "download"
+    }
+  }
+}

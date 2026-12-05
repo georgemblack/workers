@@ -1,0 +1,19 @@
+@source "../../node_modules/@cloudflare/kumo/dist/**/*.{js,jsx,ts,tsx}";
+@import "@cloudflare/kumo/styles/tailwind";
+@import "tailwindcss";
+
+body {
+  @apply bg-kumo-canvas text-base text-kumo-default;
+}
+
+/* Numbers line up in columns. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Kumo shows toasts at the bottom of the screen, where the tab bar is. Lift
+   them above it. */
+[data-base-ui-portal] > .fixed.bottom-4 {
+  bottom: calc(5rem + env(safe-area-inset-bottom));
+  z-index: 20;
+}
