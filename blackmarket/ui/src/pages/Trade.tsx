@@ -148,7 +148,7 @@ export function Trade() {
           }
           confirmLabel={side === "buy" ? "Buy" : "Sell"}
           onConfirm={async () => {
-            const result = await api.trade(kid.id, order);
+            const result = await api.trade(kid.id, { ...order, price });
             toasts.add({
               title: side === "buy" ? "Bought" : "Sold",
               description: `${kid.name}: ${formatShares(result.microShares)} shares for ${tokens(result.tokens)}`,

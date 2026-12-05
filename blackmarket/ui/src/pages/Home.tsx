@@ -185,8 +185,9 @@ function PayrollCard({ data }: { data: Dashboard }) {
         title="Pay everyone now?"
         description={
           <>
-            This ends the current pay period early and pays {tokens(allowances)} in allowance plus
-            any logged chores, minus tax. The next scheduled paycheck covers the time from now on.
+            This pays the paychecks due {weekdayWhen(data.payroll.next_payday)} early:{" "}
+            {tokens(allowances)} in allowance plus any logged chores, minus tax. Nobody is paid
+            again that day.
           </>
         }
         confirmLabel="Pay now"

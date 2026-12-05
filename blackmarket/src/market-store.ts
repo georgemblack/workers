@@ -198,7 +198,7 @@ const RANGES = { "1d": DAY, "1w": 7 * DAY, "1m": 30 * DAY, all: null };
 export type HistoryRange = keyof typeof RANGES;
 
 export function isRange(value: string): value is HistoryRange {
-  return value in RANGES;
+  return Object.hasOwn(RANGES, value);
 }
 
 // Price history for the chart. The full history is thinned to at most about

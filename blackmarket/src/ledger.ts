@@ -92,14 +92,26 @@ export async function bank(
   await record(db, kidId, { type, tokens: change, note }, now);
 }
 
-// Buys or sells Black Market shares at the latest price.
+// Buys or sells Black Market shares at the latest price. `price` is the price
+// the trade was reviewed at; if the market has moved since, nothing happens.
 export async function trade(
   db: D1Database,
   kidId: number,
-  { side, unit, amount }: { side: TradeSide; unit: TradeUnit; amount: number },
+  {
+    side,
+    unit,
+    amount,
+    price,
+  }: { side: TradeSide; unit: TradeUnit; amount: number; price: number },
   now: number,
 ) {
   const [kid, latest] = await Promise.all([getKid(db, kidId), latestPrice(db)]);
+  if (latest.price !== price) {
+    throw new UserError(
+      `The price just changed to ${latest.price.toFixed(2)}. Review the trade again.`,
+      409,
+    );
+  }
   const quote = quoteTrade({
     side,
     unit,

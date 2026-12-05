@@ -22,7 +22,7 @@ const HINTS: Record<Kind, string> = {
 };
 
 function isKind(value: string): value is Kind {
-  return value in HINTS;
+  return Object.hasOwn(HINTS, value);
 }
 
 export function Bank() {

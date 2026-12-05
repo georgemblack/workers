@@ -14,7 +14,7 @@ import {
   setPrice,
   updateSettings,
 } from "../market-store";
-import { loadSettings, nextPayday, runPayroll, saveSettings } from "../payroll";
+import { loadSettings, nextPayday, payEarly, saveSettings } from "../payroll";
 import type {
   Chore,
   ChoreLog,
@@ -226,6 +226,7 @@ api.post("/kids/:id/trade", async (c) => {
       side: z.enum(["buy", "sell"]),
       unit: z.enum(["tokens", "shares", "all"]),
       amount: z.number().min(0).max(1_000_000).default(0),
+      price: z.number().positive(),
     }),
   );
   return c.json(await trade(c.env.DB, id(c), order, Date.now()));
@@ -375,11 +376,7 @@ api.get("/paychecks/:id", async (c) => {
   return c.json(detail);
 });
 
-// "Pay now": ends the current pay period early and pays everyone.
-api.post("/payroll/run", async (c) => {
-  const now = Date.now();
-  return c.json(await runPayroll(c.env.DB, now, "manual", now));
-});
+api.post("/payroll/run", async (c) => c.json(await payEarly(c.env.DB, Date.now())));
 
 // ---- Payroll settings ----
 

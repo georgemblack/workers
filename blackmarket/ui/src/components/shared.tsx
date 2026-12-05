@@ -217,7 +217,7 @@ export function FormDialog({
   );
 }
 
-// Picks a kid. Shows their cash next to their name.
+// Picks a kid, listed in the same order as everywhere else (by name).
 export function KidSelect({
   kids,
   value,
@@ -227,7 +227,7 @@ export function KidSelect({
   value: number | null;
   onChange: (id: number) => void;
 }) {
-  const items = Object.fromEntries(kids.map((kid) => [String(kid.id), kid.name]));
+  const items = kids.map((kid) => ({ value: String(kid.id), label: kid.name }));
   return (
     <Select
       label="Kid"

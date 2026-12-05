@@ -6,7 +6,7 @@ It lives at [blackmarket.georgeblack.workers.dev](https://blackmarket.georgeblac
 
 ## How it works
 
-- **Paychecks** go out on the schedule set under More → Payroll settings (weekly or every two weeks, Central time). Each one is the kid's allowance plus any chores logged since the last paycheck, minus progressive tax. Tax just disappears. "Pay now" on the home page pays everyone early.
+- **Paychecks** go out on the schedule set under More → Payroll settings (weekly or every two weeks, Central time). Each one is the kid's allowance plus any chores logged since the last paycheck, minus progressive tax. Tax just disappears. "Pay now" on the home page pays the next paychecks early; nobody is paid again on that payday.
 - **Chores** are logged from the Chores page. They can be edited or deleted until payday. After that, fix mistakes with a bank adjustment.
 - **The bank** is for physical tokens going in and out, plus adjustments (which need a note).
 - **The market** moves every 2 hours. It follows a hidden trend line that grows at the monthly rate set under More → Market controls, wanders around it, and now and then has a week-long downturn that recovers. Setting the price by hand restarts the trend from there.

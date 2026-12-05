@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { bank, getKid, trade } from "./ledger";
 import { DAY, MONTH, TICK } from "./market";
 import { latestPrice, loadState, setPrice, tick, updateSettings } from "./market-store";
-import { loadSettings, nextPayday, runPayroll, saveSettings } from "./payroll";
+import { loadSettings, nextPayday, payEarly, runPayroll, saveSettings } from "./payroll";
 import { runScheduled } from "./scheduler";
 import { MICRO } from "./shared/trade";
 import { testDb } from "./test-db";
@@ -124,6 +124,22 @@ describe("runPayroll", () => {
     expect(result.paychecks).toEqual([]);
   });
 
+  it("pays the current period early, and not again on payday", async () => {
+    const db = await setup();
+    const sam = await addKid(db, "Sam", 30);
+    const wednesday = FRIDAY_5PM - 2 * DAY;
+    const result = await payEarly(db, wednesday);
+    expect(result.period_end).toBe(FRIDAY_5PM);
+    // A chore logged after paying early waits for the next paycheck.
+    await logChore(db, sam, 10, wednesday + 60_000);
+    await runScheduled(db, FRIDAY_5PM);
+    expect((await getKid(db, sam)).cash).toBe(29);
+    expect(nextPayday(await loadSettings(db))).toBe(FRIDAY_5PM + 7 * DAY);
+    await runScheduled(db, FRIDAY_5PM + 7 * DAY);
+    // 40 gross: 10% of 20 = 2 tax.
+    expect((await getKid(db, sam)).cash).toBe(29 + 38);
+  });
+
   it("runs on schedule from the cron job, once", async () => {
     const db = await setup();
     const sam = await addKid(db, "Sam", 30);
@@ -165,12 +181,15 @@ describe("trade", () => {
     await bank(db, sam, { type: "deposit", tokens: 100, note: null }, 1);
     await setPrice(db, 12.5, 2);
 
-    await trade(db, sam, { side: "buy", unit: "tokens", amount: 50 }, 3);
+    await trade(db, sam, { side: "buy", unit: "tokens", amount: 50, price: 12.5 }, 3);
     let kid = await getKid(db, sam);
     expect([kid.cash, kid.micro_shares]).toEqual([50, 4 * MICRO]);
 
     await setPrice(db, 15, 4);
-    await trade(db, sam, { side: "sell", unit: "all", amount: 0 }, 5);
+    await expect(
+      trade(db, sam, { side: "sell", unit: "all", amount: 0, price: 12.5 }, 5),
+    ).rejects.toThrow(/price just changed/);
+    await trade(db, sam, { side: "sell", unit: "all", amount: 0, price: 15 }, 5);
     kid = await getKid(db, sam);
     expect([kid.cash, kid.micro_shares]).toEqual([110, 0]);
   });
@@ -178,9 +197,9 @@ describe("trade", () => {
   it("refuses trades the kid can't afford", async () => {
     const db = await setup();
     const sam = await addKid(db, "Sam", 0);
-    await expect(trade(db, sam, { side: "buy", unit: "tokens", amount: 5 }, 1)).rejects.toThrow(
-      /only 0/,
-    );
+    await expect(
+      trade(db, sam, { side: "buy", unit: "tokens", amount: 5, price: 10 }, 1),
+    ).rejects.toThrow(/only 0/);
   });
 });
 

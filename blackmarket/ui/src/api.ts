@@ -40,8 +40,20 @@ async function request<T>(method: string, url: string, data?: unknown): Promise<
     method,
     headers: data === undefined ? {} : { "content-type": "application/json" },
     body: data === undefined ? undefined : JSON.stringify(data),
+    redirect: "manual",
   });
+  // When the Access sign-in expires, Access redirects API calls to its login
+  // page. Reloading the page goes through that sign-in, then comes back here.
+  if (response.type === "opaqueredirect") {
+    window.location.reload();
+    throw new ApiError("Signing in again…", 401);
+  }
   const body: unknown = await response.json().catch(() => ({}));
+  // A conflict means something on screen is out of date, like a share price
+  // that moved while a trade was being reviewed, so refresh it.
+  if (response.status === 409) {
+    afterChange();
+  }
   if (!response.ok) {
     const error = typeof body === "object" && body !== null && "error" in body ? body.error : null;
     throw new ApiError(
@@ -82,7 +94,7 @@ export const api = {
     id: number,
     entry: { type: "deposit" | "withdrawal" | "adjustment"; tokens: number; note: string | null },
   ) => post(`/api/kids/${id}/bank`, entry),
-  trade: (id: number, order: { side: TradeSide; unit: TradeUnit; amount: number }) =>
+  trade: (id: number, order: { side: TradeSide; unit: TradeUnit; amount: number; price: number }) =>
     post<TradeResult>(`/api/kids/${id}/trade`, order),
 
   ledger: () => get<{ entries: Array<LedgerEntry> }>("/api/ledger"),

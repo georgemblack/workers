@@ -201,3 +201,11 @@ export async function runPayroll(
   }
   return { period_start: start, period_end: end, paychecks };
 }
+
+// "Pay now": pays this pay period's paychecks early. The period still ends on
+// its scheduled payday, which then passes without paying anyone again, so
+// nobody gets two allowances in one period.
+export async function payEarly(db: D1Database, now: number): Promise<PayrollResult> {
+  const payday = nextPayday(await loadSettings(db));
+  return runPayroll(db, payday, "manual", now);
+}

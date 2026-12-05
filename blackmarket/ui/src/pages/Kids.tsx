@@ -3,7 +3,7 @@ import { CaretRightIcon, PlusIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link as RouterLink, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import type { KidSummary } from "../../../src/shared/api";
+import type { KidSummary, Paycheck } from "../../../src/shared/api";
 import { formatShares } from "../../../src/shared/trade";
 import { api, keys } from "../api";
 import {
@@ -203,16 +203,7 @@ export function PaycheckList({
   paychecks,
   showKid = false,
 }: {
-  paychecks: Array<{
-    id: number;
-    kid_name: string;
-    period_start: number;
-    period_end: number;
-    gross: number;
-    tax: number;
-    net: number;
-    kind: string;
-  }>;
+  paychecks: Array<Paycheck>;
   showKid?: boolean;
 }) {
   return (

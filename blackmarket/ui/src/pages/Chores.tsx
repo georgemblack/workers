@@ -284,19 +284,19 @@ function OneOffDialog({
 
 // Chores logged since the last paycheck. They can be changed until payday.
 function UnpaidCard({ logs }: { logs: Array<ChoreLog> }) {
-  const byKid = new Map<string, Array<ChoreLog>>();
+  const byKid = new Map<number, Array<ChoreLog>>();
   for (const log of logs) {
-    byKid.set(log.kid_name, [...(byKid.get(log.kid_name) ?? []), log]);
+    byKid.set(log.kid_id, [...(byKid.get(log.kid_id) ?? []), log]);
   }
   return (
     <Card title="This pay period">
       {logs.length === 0 ? (
         <Text variant="secondary">Nothing logged since the last paycheck.</Text>
       ) : (
-        [...byKid.entries()].map(([kidName, kidLogs]) => (
-          <div key={kidName} className="grid gap-1">
+        [...byKid.entries()].map(([kidId, kidLogs]) => (
+          <div key={kidId} className="grid gap-1">
             <div className="flex justify-between gap-3">
-              <span className="font-medium">{kidName}</span>
+              <span className="font-medium">{kidLogs[0].kid_name}</span>
               <span className="tabular text-sm text-kumo-subtle">
                 {tokens(kidLogs.reduce((sum, l) => sum + l.tokens, 0))}
               </span>
