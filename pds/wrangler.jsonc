@@ -1,0 +1,91 @@
+{
+	// AT Protocol PDS on Cloudflare Workers
+	// Run `pnpm pds init` to configure, or `pnpm pds init --production` to deploy secrets
+	"name": "pds",
+	"main": "src/index.ts",
+	"compatibility_date": "2025-12-02",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	// Durable Object bindings
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "ACCOUNT",
+				"class_name": "AccountDurableObject"
+			},
+			{
+				"name": "SPACES",
+				"class_name": "SpaceDurableObject"
+			},
+			{
+				"name": "SPACES_INDEX",
+				"class_name": "SpaceIndexDurableObject"
+			}
+		]
+	},
+	// Enable SQLite for the Durable Objects. Adding the space classes (v2)
+	// is an additive migration and safe regardless of SPACES_ENABLED.
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"AccountDurableObject"
+			]
+		},
+		{
+			"tag": "v2",
+			"new_sqlite_classes": [
+				"SpaceDurableObject",
+				"SpaceIndexDurableObject"
+			]
+		}
+	],
+	// R2 bucket for blob storage (optional - create via Cloudflare dashboard)
+	// Uploads are staged under `<did>/staged/` until a record references
+	// them. Add a lifecycle rule to expire abandoned uploads, e.g.:
+	//   wrangler r2 bucket lifecycle add pds-blobs --prefix "<did>/staged/" --expire-days 7
+	"r2_buckets": [
+		{
+			"binding": "BLOBS",
+			"bucket_name": "pds-blobs"
+		}
+	],
+	// Environment variables (public config)
+	// These are set by `pds init` or can be edited manually
+	"vars": {
+		// Public hostname of the PDS (e.g., "pds.example.com")
+		"PDS_HOSTNAME": "pds.george.black",
+		// Account DID - usually did:web:<hostname>
+		"DID": "did:plc:n26uge5dhwhq7lskqadwx7vx",
+		// Account handle (e.g., "alice.example.com")
+		"HANDLE": "george.black",
+		// ⚠️  DATA_LOCATION: Controls where your Durable Objects are created.
+		// ⚠️  WARNING: This CANNOT be changed after deployment!
+		// ⚠️  Changing this value after your PDS is live will break your installation.
+		"DATA_LOCATION": "auto",
+		"SIGNING_KEY_PUBLIC": "zQ3sho9FVPRUw51TpUWgjrrem26sDzNgMxk7CTUrVm1SyJKz1",
+		"INITIAL_ACTIVE": "false"
+		// Atproto spaces (ALPHA). Set to "true" to enable the space and
+		// memberspace endpoints, then run `pds spaces kem` to create the
+		// #atproto_kem key syncers verify space data against. Everything is
+		// alpha: a breaking upstream change is absorbed by `pds spaces reset`,
+		// which wipes space data and nothing else.
+		// "SPACES_ENABLED": "true"
+	},
+	// Secrets (set via `pds init` or `pds secret <name>`):
+	// - AUTH_TOKEN: Bearer token for API write operations
+	// - SIGNING_KEY: Private signing key (secp256k1 JWK)
+	// - JWT_SECRET: Secret for signing session JWTs
+	// - PASSWORD_HASH: Bcrypt hash of account password (for Bluesky app login)
+	// - SPACES_KEM_KEY: Spaces #atproto_kem private key (`pds spaces kem`)
+	"observability": {
+		"enabled": true
+	},
+	"routes": [
+		{
+			"pattern": "pds.george.black",
+			"custom_domain": true
+		}
+	]
+}
