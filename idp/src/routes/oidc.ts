@@ -57,7 +57,7 @@ oidc.get("/.well-known/openid-configuration", async (c) => {
     response_modes_supported: ["query"],
     grant_types_supported: ["authorization_code", "refresh_token"],
     subject_types_supported: ["public"],
-    id_token_signing_alg_values_supported: keyring.signingAlgs(),
+    id_token_signing_alg_values_supported: keyring.publishedSigningAlgs(),
     scopes_supported: ["openid", "profile", "email", "groups", "offline_access"],
     token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
     code_challenge_methods_supported: ["S256"],
@@ -87,7 +87,7 @@ oidc.get("/.well-known/openid-configuration", async (c) => {
 
 oidc.get("/.well-known/jwks.json", async (c) => {
   const keyring = await loadKeyring(c.env);
-  return c.json(keyring.publicJwks());
+  return c.json(keyring.publishedJwks());
 });
 
 oidc.get("/authorize", async (c) => {

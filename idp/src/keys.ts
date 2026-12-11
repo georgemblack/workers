@@ -16,6 +16,12 @@ export const SIGNING_ALGS = ["ES256", "ML-DSA-44"] as const;
 export type SigningAlg = (typeof SIGNING_ALGS)[number];
 export const DEFAULT_SIGNING_ALG: SigningAlg = "ES256";
 
+// Algorithms left out of the public JWKS and discovery document for now. Some
+// clients (like Tailscale) reject the whole JWKS when it has a key type they
+// don't know, such as ML-DSA's "AKP". These keys can still sign and verify
+// tokens here; clients just can't see them. Empty this list to publish them.
+const HIDDEN_ALGS: ReadonlySet<SigningAlg> = new Set(["ML-DSA-44"]);
+
 export function isSigningAlg(value: unknown): value is SigningAlg {
   return SIGNING_ALGS.some((alg) => alg === value);
 }
@@ -81,6 +87,17 @@ export class Keyring {
 
   publicJwks(): JSONWebKeySet {
     return { keys: this.#keys.map((key) => key.publicJwk) };
+  }
+
+  // What clients see: the JWKS and algorithms, minus HIDDEN_ALGS.
+  publishedJwks(): JSONWebKeySet {
+    return {
+      keys: this.#keys.filter((key) => !HIDDEN_ALGS.has(key.alg)).map((key) => key.publicJwk),
+    };
+  }
+
+  publishedSigningAlgs(): Array<SigningAlg> {
+    return this.signingAlgs().filter((alg) => !HIDDEN_ALGS.has(alg));
   }
 
   signer(alg: SigningAlg): SigningKey {

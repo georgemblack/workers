@@ -78,22 +78,19 @@ async function refresh(e: Cloudflare.Env) {
 }
 
 describe("OIDC endpoints", () => {
-  it("publishes every key in the JWKS and every algorithm in discovery", async () => {
+  it("publishes only the ES256 key and algorithm while ML-DSA is hidden", async () => {
     const jwksResponse = await oidc.request("/.well-known/jwks.json", {}, env());
     const jwks = await jwksResponse.json<{
       keys: Array<{ kty: string; alg: string; d?: string; priv?: string }>;
     }>();
-    expect(jwks.keys.map((k) => [k.kty, k.alg])).toEqual([
-      ["EC", "ES256"],
-      ["AKP", "ML-DSA-44"],
-    ]);
+    expect(jwks.keys.map((k) => [k.kty, k.alg])).toEqual([["EC", "ES256"]]);
     expect(jwks.keys.some((k) => k.d || k.priv)).toBe(false);
 
     const discoveryResponse = await oidc.request("/.well-known/openid-configuration", {}, env());
     const discovery = await discoveryResponse.json<{
       id_token_signing_alg_values_supported: Array<string>;
     }>();
-    expect(discovery.id_token_signing_alg_values_supported).toEqual(["ES256", "ML-DSA-44"]);
+    expect(discovery.id_token_signing_alg_values_supported).toEqual(["ES256"]);
   });
 
   for (const [signing_alg, expected] of [
