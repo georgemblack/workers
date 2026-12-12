@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { compare, transform } from "../scripts/migrate-lib.mjs";
 import { openStore } from "./helpers/sqlite";
 import { view } from "../src/modules/tasks/view";
@@ -104,9 +104,7 @@ function fixture() {
           }),
         },
       ],
-      brain_captures: [
-        { id: "m1", text: "ignored", source: "chat", created_at: "x" },
-      ],
+      brain_captures: [{ id: "m1", text: "ignored", source: "chat", created_at: "x" }],
     },
   };
 }
@@ -186,15 +184,11 @@ it("reuses brain's own Other area and shortens over-long notes", () => {
 });
 
 it("is deterministic", () => {
-  expect(JSON.stringify(transform(fixture()))).toBe(
-    JSON.stringify(transform(fixture())),
-  );
+  expect(JSON.stringify(transform(fixture()))).toBe(JSON.stringify(transform(fixture())));
 });
 
 it("rejects unexpected input", () => {
-  expect(() => transform({ format: "other", version: 1 })).toThrow(
-    /Not a brain export/,
-  );
+  expect(() => transform({ format: "other", version: 1 })).toThrow(/Not a brain export/);
   const bad = (record) => {
     const data = fixture();
     data.tables.brain_records.push(record);
@@ -208,9 +202,7 @@ it("rejects unexpected input", () => {
 it("imports cleanly into an empty brain2 and keeps every task", () => {
   const { store } = openStore();
   const { file } = transform(fixture());
-  expect(
-    store.importFile(file, { captureId: "import-1", dryRun: false }),
-  ).toEqual({
+  expect(store.importFile(file, { captureId: "import-1", dryRun: false })).toEqual({
     nodes: file.nodes.length,
     entries: 0,
   });

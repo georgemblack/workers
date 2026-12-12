@@ -28,13 +28,12 @@ These are not negotiable without asking George.
 
 Use `pnpm` and the package scripts, never `npm`/`npx` or bare `cf`/`wrangler`.
 
-- `pnpm run check` — TypeScript and Oxlint (`pnpm run lint` runs Oxlint alone)
+- `pnpm run check` — Vite+ format, lint and type checks (`vp check`; `pnpm exec vp fmt` fixes formatting)
 - `pnpm run test` — store, view and workerd integration tests (no paid requests)
 - `pnpm run dryrun` — bundle and validate without deploying
 - `pnpm run dev` — local Worker; copy `.dev.vars.example` to `.dev.vars` first
 - `pnpm run dev:wrangler` — local Worker through Wrangler directly, under the name `brain2-dev`. Use it when `cf dev` stops at "Establishing remote connection": remote bindings connect through the Worker's `workers.dev` hostname, which Access protects for `brain2`.
 - `pnpm run build:client` — bundle the browser app (run automatically by the scripts above)
-- `pnpm run format` — Prettier
 
 A plan is finished only when `check`, `test` and `dryrun` pass.
 
@@ -63,7 +62,7 @@ brain2/
 
 ## Conventions
 
-- TypeScript, strict. Same formatting and test tooling as `../brain` (Prettier, Vitest, Node's built-in SQLite for store tests, Miniflare for integration).
+- TypeScript, strict. Same formatting and test tooling as `../brain` (Vite+ for formatting, linting and Vitest tests, Node's built-in SQLite for store tests, Miniflare for integration).
 - Code comments: few, plain language, written for someone new to the codebase who knows what the project is for.
 - When a plan says "port from brain", copy the named file and change only what the plan lists. Keep the behaviour the brain tests check.
 - Commit only when George asks. Work is committed and pushed directly to `master`, not to branches or PRs.

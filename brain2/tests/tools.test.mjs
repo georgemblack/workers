@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, expect, it } from "vitest";
+import { beforeAll, afterAll, expect, it } from "vite-plus/test";
 import { createRuntime, completion, reply } from "../scripts/runtime.mjs";
 
 // Scripted model. Each message names a script; each step sees the tool
@@ -25,9 +25,7 @@ const scripts = {
       body: "On the fridge",
     }),
   ],
-  stale: (_, [id]) => [
-    call("call-stale", "update_note", { id, version: 99, title: "Router" }),
-  ],
+  stale: (_, [id]) => [call("call-stale", "update_note", { id, version: 99, title: "Router" })],
   entry: (_, ids) => [
     call("call-entry", "add_entry", {
       node_ids: ids,
@@ -41,13 +39,10 @@ function respond({ input }) {
   const items = input.input;
   const userIndex = items.findLastIndex((item) => item.role === "user");
   const content = items[userIndex].content;
-  const text =
-    typeof content === "string" ? content : content.map((c) => c.text).join("");
+  const text = typeof content === "string" ? content : content.map((c) => c.text).join("");
   lastText = text;
   const words = text.split("\n\n").at(-1).trim().split(/\s+/);
-  const done = items
-    .slice(userIndex + 1)
-    .filter((item) => item.type === "function_call_output");
+  const done = items.slice(userIndex + 1).filter((item) => item.type === "function_call_output");
   for (const item of done) {
     let value = item.output;
     if (Array.isArray(value)) {
@@ -69,18 +64,12 @@ function respond({ input }) {
 
 let app;
 let storage;
-const rows = async (query, ...args) => [
-  ...(await storage.exec(query, ...args)),
-];
+const rows = async (query, ...args) => [...(await storage.exec(query, ...args))];
 beforeAll(async () => {
   app = await createRuntime(respond);
-  storage = await app.runtime.unsafeGetDurableObjectStorage(
-    "brain2-test",
-    "Brain2",
-    {
-      name: "personal",
-    },
-  );
+  storage = await app.runtime.unsafeGetDurableObjectStorage("brain2-test", "Brain2", {
+    name: "personal",
+  });
 }, 30_000);
 afterAll(async () => {
   await app?.dispose();
@@ -98,10 +87,7 @@ it("creates a note stamped with its message, once, even when the call replays", 
   const notes = await rows("SELECT * FROM nodes WHERE type = 'note'");
   expect(notes).toHaveLength(1);
   expect(notes[0]).toMatchObject({ title: "Wifi password", source_id: id });
-  const changes = await rows(
-    "SELECT * FROM changes WHERE target_id = ?",
-    notes[0].id,
-  );
+  const changes = await rows("SELECT * FROM changes WHERE target_id = ?", notes[0].id);
   expect(changes).toHaveLength(1);
   expect(changes[0].source_id).toBe(id);
   // The same call ID in the same conversation is a replay: same record, no new change.
@@ -166,11 +152,7 @@ it("tells the model which records the user pointed at", async () => {
   expect(response.status).toBe(202);
   await app.wait("tools-refs");
   const state = await app.json("/api/state");
-  expect(state.messages.at(-1).refs).toEqual([
-    { id: note.id, title: "Wifi password" },
-  ]);
-  expect(lastText).toContain(
-    `Refers to: "Wifi password" (${note.id})\n\nwhat is this`,
-  );
+  expect(state.messages.at(-1).refs).toEqual([{ id: note.id, title: "Wifi password" }]);
+  expect(lastText).toContain(`Refers to: "Wifi password" (${note.id})\n\nwhat is this`);
   expect(lastText).not.toContain("note_missing");
 }, 60_000);

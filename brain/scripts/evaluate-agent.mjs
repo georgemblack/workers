@@ -4,8 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { getPlatformProxy } from "wrangler";
 import { rawResponse } from "../src/ai.ts";
 import { createRuntime, reply } from "./runtime.mjs";
-const open = (i) =>
-  i.kind === "item" && !["done", "dropped"].includes(i.status);
+const open = (i) => i.kind === "item" && !["done", "dropped"].includes(i.status);
 await mkdir(".cloudflare", { recursive: true });
 await writeFile(
   ".cloudflare/eval-gateway.json",
@@ -29,9 +28,7 @@ try {
     if (JSON.stringify(input).includes("Organize a personal dashboard")) {
       return reply(JSON.stringify({ groups: [] }));
     }
-    const response = rawResponse(
-      await platform.env.AI.run(model, input, options),
-    );
+    const response = rawResponse(await platform.env.AI.run(model, input, options));
     return new Response(await response.text(), {
       status: response.status,
       headers: response.headers,
@@ -53,17 +50,12 @@ try {
       kind: r.kind,
     }));
   }
-  await say(
-    "We are expecting a baby on May 15, 2027. Need to get baby supplies ready beforehand.",
-  );
+  await say("We are expecting a baby on May 15, 2027. Need to get baby supplies ready beforehand.");
   await say("I need to buy size 1 diapers.");
   let data = await records();
   const diapers = data.find((i) => open(i) && /diaper/i.test(i.title));
   assert(diapers, "Missing diaper task");
-  assert(
-    diapers.parent_id || diapers.context_ids.length,
-    "Missing contextual association",
-  );
+  assert(diapers.parent_id || diapers.context_ids.length, "Missing contextual association");
   assert.equal(diapers.due_date, null, "Invented shopping deadline");
   assert(diapers.notes, "Missing notes");
   await say("Actually the expected arrival is May 22, 2027.");
@@ -79,9 +71,7 @@ try {
     "We have coverage for Arthur from December 24 onward. Lower the priority of the remaining earlier childcare gap; we accept that risk for now.",
   );
   data = await records();
-  const childcare = data.filter(
-    (i) => open(i) && /Arthur|childcare|contingency/i.test(i.title),
-  );
+  const childcare = data.filter((i) => open(i) && /Arthur|childcare|contingency/i.test(i.title));
   assert(childcare.length, "Missing childcare task");
   assert(
     childcare.some((i) => i.priority === "low"),
@@ -98,10 +88,7 @@ try {
   data = await records();
   assert(
     data.some(
-      (i) =>
-        i.kind === "item" &&
-        i.status === "done" &&
-        /postpartum|recovery/i.test(i.title),
+      (i) => i.kind === "item" && i.status === "done" && /postpartum|recovery/i.test(i.title),
     ),
     "Purchase not completed",
   );
@@ -115,24 +102,17 @@ try {
   );
   data = await records();
   assert(
-    data.some(
-      (i) =>
-        i.kind === "item" && i.status === "done" && /pay|loan/i.test(i.title),
-    ),
+    data.some((i) => i.kind === "item" && i.status === "done" && /pay|loan/i.test(i.title)),
     "Payoff not completed",
   );
-  const sticker = data.find(
-    (i) => open(i) && /sticker|registration/i.test(i.title),
-  );
+  const sticker = data.find((i) => open(i) && /sticker|registration/i.test(i.title));
   assert(sticker, "Missing sticker follow-up");
   assert.equal(sticker.due_date, null, "Invented sticker pickup date");
   assert(
     data.some((i) => open(i) && /bank/i.test(i.title)),
     "Missing bank follow-up",
   );
-  await say(
-    "Picasso is our dog. I need to book boarding for him during delivery.",
-  );
+  await say("Picasso is our dog. I need to book boarding for him during delivery.");
   const before = (await records()).filter((i) => i.kind === "item").length;
   const answer = await say("Anything on my list about dog Picasso?");
   assert.match(answer.result.text, /Picasso|boarding/i);
@@ -141,17 +121,12 @@ try {
     before,
     "Question created a new task",
   );
-  await say(
-    "Someday I might look into an electric standing desk, low priority.",
-  );
+  await say("Someday I might look into an electric standing desk, low priority.");
   await say("Actually drop the standing desk idea.");
   await say("Did I have anything about a standing desk?");
   data = await records();
   assert(
-    data.some(
-      (i) =>
-        i.kind === "item" && /desk/i.test(i.title) && i.status === "dropped",
-    ),
+    data.some((i) => i.kind === "item" && /desk/i.test(i.title) && i.status === "dropped"),
     "Dropped idea was reopened or lost",
   );
   await say(
@@ -159,9 +134,7 @@ try {
   );
   data = await records();
   assert(
-    data.some(
-      (i) => open(i) && i.due_date === "2026-11-03" && i.status === "waiting",
-    ),
+    data.some((i) => open(i) && i.due_date === "2026-11-03" && i.status === "waiting"),
     "Missing explicit follow-up date",
   );
   await writeFile(

@@ -33,11 +33,7 @@ export function today(timezone: string, now = new Date()) {
 }
 
 /** System prompt sections, in order: rules, clock, profile, then each module. */
-export function sections(
-  store: Store,
-  modules: Array<Module>,
-  env: { TIMEZONE: string },
-) {
+export function sections(store: Store, modules: Array<Module>, env: { TIMEZONE: string }) {
   const date = () => today(env.TIMEZONE);
   return [
     { key: "preamble", render: () => coreRules, tag: false },

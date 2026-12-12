@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "vite-plus/test";
 import { openStore, writer } from "./helpers/sqlite";
 import type { Store } from "../src/store";
 import type { NodeRecord } from "../src/shared/contracts";
@@ -68,9 +68,7 @@ it("nests circles, households and people, with everyone else last", () => {
   expect(circles).toEqual([
     {
       title: "Neighbors",
-      households: [
-        ["The Millers", ["Jane Miller", "John Miller", "Jonah", "Jude"]],
-      ],
+      households: [["The Millers", ["Jane Miller", "John Miller", "Jonah", "Jude"]]],
       people: ["Jane Okafor"],
     },
     { title: "Work", households: [], people: ["Jane Okafor"] },
@@ -102,10 +100,7 @@ it("groups open follow-ups by person, newest first", () => {
   const done = followup("Ask about the trip", "2026-12-15", [f.okafor.id]);
   w.update(done.id, { status: "resolved" });
   expect(
-    view(store, today).catch_up.map((c) => [
-      c.person.name,
-      c.followups.map((x) => x.since),
-    ]),
+    view(store, today).catch_up.map((c) => [c.person.name, c.followups.map((x) => x.since)]),
   ).toEqual([
     ["The Millers", ["2026-12-01"]],
     ["John Miller", ["2026-11-20", "2026-11-10"]],
@@ -117,9 +112,7 @@ it("lists birthdays in the next 30 days across the new year", () => {
     { id: f.jude.id, name: "Jude", date: "2026-12-25", in_days: 5 },
     { id: f.john.id, name: "John Miller", date: "2027-01-03", in_days: 14 },
   ]);
-  expect(view(store, "2026-12-26").birthdays.map((b) => b.name)).toEqual([
-    "John Miller",
-  ]);
+  expect(view(store, "2026-12-26").birthdays.map((b) => b.name)).toEqual(["John Miller"]);
 });
 
 it("treats a Feb 29 birthday as Feb 28 in other years", () => {
@@ -132,17 +125,9 @@ it("treats a Feb 29 birthday as Feb 28 in other years", () => {
 it("shows the newest dated entries, including household ones", () => {
   w.entry([f.john.id], "Went to Platteville for school");
   w.entry([f.millers.id], "Met Jane at the park", "2026-11-14");
-  w.entry(
-    [f.jane.id, f.john.id],
-    "Said they're done having kids",
-    "2026-11-28",
-  );
+  w.entry([f.jane.id, f.john.id], "Said they're done having kids", "2026-11-28");
   for (let i = 1; i <= 10; i++) {
-    w.entry(
-      [f.okafor.id],
-      `Lunch ${i}`,
-      `2026-10-${String(i).padStart(2, "0")}`,
-    );
+    w.entry([f.okafor.id], `Lunch ${i}`, `2026-10-${String(i).padStart(2, "0")}`);
   }
   const recent = view(store, today).recent;
   expect(recent).toHaveLength(10);

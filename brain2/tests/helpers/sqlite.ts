@@ -73,11 +73,7 @@ export function writer(store: Store) {
       mutationId: `w-${++n}`,
     });
   };
-  const entry = (
-    nodeIds: Array<string>,
-    text: string,
-    occurredOn: string | null = null,
-  ) =>
+  const entry = (nodeIds: Array<string>, text: string, occurredOn: string | null = null) =>
     store.saveEntry({
       intent: "create",
       nodeIds,

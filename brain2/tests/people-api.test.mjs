@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, expect, it } from "vitest";
+import { beforeAll, afterAll, expect, it } from "vite-plus/test";
 import { createRuntime, completion, reply } from "../scripts/runtime.mjs";
 
 // Scripted model: one tool call per round, built from earlier results, for
@@ -45,10 +45,7 @@ const steps = [
       links: { member_of: [home.id], child_of: [jane.id, john.id] },
     },
   ],
-  ([, , , john]) => [
-    "add_entry",
-    { node_ids: [john.id], text: "Went to Platteville for school" },
-  ],
+  ([, , , john]) => ["add_entry", { node_ids: [john.id], text: "Went to Platteville for school" }],
   ([, home]) => [
     "add_entry",
     {
@@ -66,9 +63,7 @@ function respond({ input }) {
     .filter((item) => item.type === "function_call_output")
     .map((item) =>
       JSON.parse(
-        Array.isArray(item.output)
-          ? item.output.map((p) => p.text).join("")
-          : item.output,
+        Array.isArray(item.output) ? item.output.map((p) => p.text).join("") : item.output,
       ),
     );
   const failed = results.find((r) => r.error);
@@ -92,21 +87,13 @@ afterAll(async () => {
 });
 
 it("stores a family met at the park and shows it nested on the dashboard", async () => {
-  await app.send(
-    "people-1",
-    "I met one of my neighbors at the park today, said her name was Jane",
-  );
-  expect((await app.wait("people-1")).reply_html).toContain(
-    "Saved the Millers.",
-  );
+  await app.send("people-1", "I met one of my neighbors at the park today, said her name was Jane");
+  expect((await app.wait("people-1")).reply_html).toContain("Saved the Millers.");
   const { views } = await app.json("/api/state");
   expect(
     views.people.circles.map((c) => ({
       title: c.title,
-      households: c.households.map((h) => [
-        h.title,
-        h.people.map((p) => p.name),
-      ]),
+      households: c.households.map((h) => [h.title, h.people.map((p) => p.name)]),
       people: c.people,
     })),
   ).toEqual([
@@ -116,9 +103,9 @@ it("stores a family met at the park and shows it nested on the dashboard", async
       people: [],
     },
   ]);
-  expect(
-    views.people.recent.map((r) => [r.text, r.people.map((p) => p.name)]),
-  ).toEqual([["Met Jane at the park", ["The Millers"]]]);
+  expect(views.people.recent.map((r) => [r.text, r.people.map((p) => p.name)])).toEqual([
+    ["Met Jane at the park", ["The Millers"]],
+  ]);
   const jane = views.people.circles[0].households[0].people[0];
   const detail = await app.json("/api/nodes/" + jane.id);
   expect(detail.timeline.map((e) => e.text)).toEqual(["Met Jane at the park"]);

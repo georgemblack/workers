@@ -24,17 +24,13 @@ export const person: NodeType = {
   describe:
     "Someone in the user's life. title is their name; aliases holds nicknames and other spellings; how_i_know is one line; body is a short summary. Details go in entries (add_entry): undated for standing facts, dated for things that happened or were said.",
   searchText: (node) =>
-    [...(stringListProp(node, "aliases") ?? []), node.props.how_i_know]
-      .filter(Boolean)
-      .join("\n"),
+    [...(stringListProp(node, "aliases") ?? []), node.props.how_i_know].filter(Boolean).join("\n"),
   validate(node) {
     const birthday = stringProp(node, "birthday");
     if (birthday) {
       const [month, day] = birthday.slice(-5).split("-").map(Number);
       if (month < 1 || month > 12 || day < 1 || day > 31) {
-        throw new Error(
-          "birthday must be a real month (01-12) and day (01-31)",
-        );
+        throw new Error("birthday must be a real month (01-12) and day (01-31)");
       }
     }
   },

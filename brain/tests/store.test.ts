@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach } from "vite-plus/test";
 import { Store } from "../src/store";
 import type { SQL } from "../src/store";
 let store: Store;
@@ -37,12 +37,7 @@ beforeEach(() => {
   });
   store.capture("message-1", "Buy diapers for the baby", "api");
 });
-const save = (
-  id: string,
-  data: unknown,
-  expected_version = 0,
-  mutation_id = `create-${id}`,
-) =>
+const save = (id: string, data: unknown, expected_version = 0, mutation_id = `create-${id}`) =>
   store.save({
     id,
     kind: "item",
@@ -94,25 +89,21 @@ describe("conversation cleanup", () => {
     ]) {
       expect(store.sql.exec(`SELECT * FROM ${table}`).toArray()).toEqual([]);
     }
-    expect(
-      store.sql.exec("SELECT * FROM pi_durable_metadata").toArray(),
-    ).toEqual([{ next_id: 100 }]);
+    expect(store.sql.exec("SELECT * FROM pi_durable_metadata").toArray()).toEqual([
+      { next_id: 100 },
+    ]);
     expect(store.get("supplies")).toEqual(original);
-    expect(
-      store.sql.exec("SELECT * FROM brain_changes").toArray(),
-    ).toHaveLength(1);
-    expect(
-      store.sql.exec("SELECT * FROM brain_captures").toArray(),
-    ).toHaveLength(1);
+    expect(store.sql.exec("SELECT * FROM brain_changes").toArray()).toHaveLength(1);
+    expect(store.sql.exec("SELECT * FROM brain_captures").toArray()).toHaveLength(1);
     expect(store.search("diapers").length).toBeGreaterThan(0);
     expect(store.conversation()).toEqual([]);
     expect(store.isArchived("message-1")).toBe(true);
     // Retrying an archived ID leaves it archived and still checks for conflicts.
     store.capture("message-1", "Buy diapers for the baby", "api");
     expect(store.conversation()).toEqual([]);
-    expect(() =>
-      store.capture("message-1", "Something different", "api"),
-    ).toThrow("Capture ID already");
+    expect(() => store.capture("message-1", "Something different", "api")).toThrow(
+      "Capture ID already",
+    );
     store.capture("message-2", "Bought the diapers", "chat");
     expect(store.conversation().map((m) => m.id)).toEqual(["message-2"]);
     // Cleanup is consumed once, so later restarts retain the new chat.
@@ -123,12 +114,8 @@ describe("conversation cleanup", () => {
     prepareConversation("running");
     reopen();
     expect(store.conversation()).toHaveLength(1);
-    expect(store.sql.exec("SELECT * FROM pi_entries").toArray()).toHaveLength(
-      1,
-    );
-    expect(
-      store.sql.exec("SELECT * FROM brain_maintenance").toArray(),
-    ).toHaveLength(1);
+    expect(store.sql.exec("SELECT * FROM pi_entries").toArray()).toHaveLength(1);
+    expect(store.sql.exec("SELECT * FROM brain_maintenance").toArray()).toHaveLength(1);
     store.sql.exec("UPDATE pi_tasks SET status = 'terminal'");
     // Queued input also prevents cleanup, even without a running task.
     reopen();
@@ -162,45 +149,35 @@ describe("durable personal records", () => {
   it("does not apply replayed mutations twice", () => {
     const first = save("diapers", { title: "Buy diapers" });
     expect(save("diapers", { title: "Buy diapers" })).toEqual(first);
-    expect(
-      store.sql.exec("SELECT * FROM brain_changes").toArray(),
-    ).toHaveLength(1);
+    expect(store.sql.exec("SELECT * FROM brain_changes").toArray()).toHaveLength(1);
   });
   it("rejects stale edits and preserves evidence", () => {
     save("car", { title: "Pay off car" });
     save("car", { title: "Pay off car", status: "done" }, 1, "finish-car");
-    expect(() =>
-      save("car", { title: "Car payment", status: "open" }, 1, "stale"),
-    ).toThrow("Version conflict");
+    expect(() => save("car", { title: "Car payment", status: "open" }, 1, "stale")).toThrow(
+      "Version conflict",
+    );
     expect(store.get("car")).toMatchObject({ status: "done" });
     expect(
-      store.sql
-        .exec("SELECT * FROM brain_changes WHERE record_id = 'car'")
-        .toArray(),
+      store.sql.exec("SELECT * FROM brain_changes WHERE record_id = 'car'").toArray(),
     ).toHaveLength(2);
   });
   it("rejects cycles, missing parents, and invalid context without partial writes", () => {
     save("parent", { title: "Prepare" });
     save("child", { title: "Supplies", parent_id: "parent" });
-    expect(() =>
-      save("parent", { title: "Prepare", parent_id: "child" }, 1, "cycle"),
-    ).toThrow("cycle");
-    expect(() =>
-      save("orphan", { title: "Orphan", parent_id: "missing" }),
-    ).toThrow("Parent");
-    expect(() =>
-      save("bad", { title: "Bad", context_ids: ["missing"] }),
-    ).toThrow("Unknown context");
+    expect(() => save("parent", { title: "Prepare", parent_id: "child" }, 1, "cycle")).toThrow(
+      "cycle",
+    );
+    expect(() => save("orphan", { title: "Orphan", parent_id: "missing" })).toThrow("Parent");
+    expect(() => save("bad", { title: "Bad", context_ids: ["missing"] })).toThrow(
+      "Unknown context",
+    );
     expect(store.get("parent")).toMatchObject({ parent_id: null });
   });
   it("deduplicates capture retries and rejects reused IDs with different contents", () => {
     store.capture("message-1", "Buy diapers for the baby", "api");
-    expect(() => store.capture("message-1", "Something else", "api")).toThrow(
-      "different message",
-    );
-    expect(
-      store.sql.exec("SELECT * FROM brain_captures").toArray(),
-    ).toHaveLength(1);
+    expect(() => store.capture("message-1", "Something else", "api")).toThrow("different message");
+    expect(store.sql.exec("SELECT * FROM brain_captures").toArray()).toHaveLength(1);
   });
   it("searches old messages safely even with punctuation or FTS operators", () => {
     expect(store.search('diapers OR "baby" * - :')).toHaveLength(1);
@@ -220,21 +197,15 @@ describe("durable personal records", () => {
   });
   it("rejects mutation ID collisions across records", () => {
     save("one", { title: "One" }, 0, "shared");
-    expect(() => save("two", { title: "Two" }, 0, "shared")).toThrow(
-      "another change",
-    );
+    expect(() => save("two", { title: "Two" }, 0, "shared")).toThrow("another change");
   });
   it("retains latest version in the durable indexing outbox", () => {
     save("one", { title: "Original" });
     save("one", { title: "Updated" }, 1, "update");
-    store.sql.exec(
-      "DELETE FROM brain_index_outbox WHERE id = ? AND version = ?",
-      "one",
-      1,
-    );
-    expect(
-      store.sql.exec("SELECT * FROM brain_index_outbox").toArray(),
-    ).toEqual([{ id: "one", version: 2 }]);
+    store.sql.exec("DELETE FROM brain_index_outbox WHERE id = ? AND version = ?", "one", 1);
+    expect(store.sql.exec("SELECT * FROM brain_index_outbox").toArray()).toEqual([
+      { id: "one", version: 2 },
+    ]);
   });
 });
 
@@ -280,17 +251,15 @@ it("patches only supplied fields and requires explicit clearing", () => {
     due_date: "2026-12-15",
     status: "done",
   });
-  expect(
-    save("diapers", { due_date: null, notes: "" }, 2, "clear-fields"),
-  ).toMatchObject({
+  expect(save("diapers", { due_date: null, notes: "" }, 2, "clear-fields")).toMatchObject({
     due_date: null,
     notes: "",
     status: "done",
     parent_id: "parent",
   });
-  expect(() =>
-    save("diapers", { invented_field: true }, 3, "bad-field"),
-  ).toThrow("Unknown record field");
+  expect(() => save("diapers", { invented_field: true }, 3, "bad-field")).toThrow(
+    "Unknown record field",
+  );
 });
 it("distinguishes creating from updating and exports audit/source data", () => {
   const args = {

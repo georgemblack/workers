@@ -1,13 +1,7 @@
 import type { Row as RowData } from "../../shared/contracts";
 
 /** A dashboard row: title, timing line and nested sub-rows. Tapping refers to it in chat. */
-export function Row({
-  row,
-  onPick,
-}: {
-  row: RowData;
-  onPick: (row: RowData) => void;
-}) {
+export function Row({ row, onPick }: { row: RowData; onPick: (row: RowData) => void }) {
   return (
     <li class="item">
       <button type="button" class="pick" onClick={() => onPick(row)}>

@@ -1,18 +1,11 @@
 import { z } from "zod";
 import { limits } from "./shared/contracts";
-import type {
-  Capture,
-  EntryRecord,
-  ImportFile,
-  NodeRecord,
-} from "./shared/contracts";
+import type { Capture, EntryRecord, ImportFile, NodeRecord } from "./shared/contracts";
 import type { NodeType, TypeRegistry } from "./modules/types";
 
 type Cursor<T> = Iterable<T> & { toArray(): Array<T> };
 export interface SQL {
-  exec<
-    T extends Record<string, SqlStorageValue> = Record<string, SqlStorageValue>,
-  >(
+  exec<T extends Record<string, SqlStorageValue> = Record<string, SqlStorageValue>>(
     query: string,
     ...bindings: Array<string | number | null>
   ): Cursor<T>;
@@ -116,9 +109,9 @@ export function newId(prefix: string) {
  * "WiFi"), so a search for "wifi" finds them. Search splits on punctuation.
  */
 export function searchable(text: string) {
-  const joined = (
-    text.match(/[\p{L}\p{N}]+(?:[^\s\p{L}\p{N}][\p{L}\p{N}]+)+/gu) ?? []
-  ).map((word) => word.replaceAll(/[^\p{L}\p{N}]/gu, ""));
+  const joined = (text.match(/[\p{L}\p{N}]+(?:[^\s\p{L}\p{N}][\p{L}\p{N}]+)+/gu) ?? []).map(
+    (word) => word.replaceAll(/[^\p{L}\p{N}]/gu, ""),
+  );
   return [text, ...new Set(joined)].join("\n");
 }
 
@@ -150,9 +143,7 @@ export class Store {
 
   private migrate() {
     this.transaction(() => {
-      this.sql.exec(
-        "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
-      );
+      this.sql.exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
       const applied = Number(this.meta("schema") ?? 0);
       for (let i = applied; i < migrations.length; i++) {
         this.sql.exec(migrations[i]);
@@ -177,9 +168,7 @@ export class Store {
         .toArray()) {
         this.index(row.id, "message", row.text);
       }
-      for (const row of this.sql
-        .exec<NodeRow>("SELECT * FROM nodes")
-        .toArray()) {
+      for (const row of this.sql.exec<NodeRow>("SELECT * FROM nodes").toArray()) {
         this.indexNode(this.toNode(row));
       }
       for (const row of this.sql
@@ -191,17 +180,11 @@ export class Store {
     });
   }
   private index(id: string, kind: "message" | "node" | "entry", text: string) {
-    this.sql.exec(
-      "INSERT INTO search (id,kind,text) VALUES (?,?,?)",
-      id,
-      kind,
-      searchable(text),
-    );
+    this.sql.exec("INSERT INTO search (id,kind,text) VALUES (?,?,?)", id, kind, searchable(text));
   }
   private meta(key: string) {
-    return this.sql
-      .exec<{ value: string }>("SELECT value FROM meta WHERE key=?", key)
-      .toArray()[0]?.value;
+    return this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key=?", key).toArray()[0]
+      ?.value;
   }
   private setMeta(key: string, value: string) {
     this.sql.exec(
@@ -224,10 +207,7 @@ export class Store {
   capture(id: string, input: Omit<CaptureInput, "id">) {
     return this.transaction(() => {
       const previous = this.getCapture(id);
-      if (
-        previous &&
-        (previous.text !== input.text || previous.source !== input.source)
-      ) {
+      if (previous && (previous.text !== input.text || previous.source !== input.source)) {
         throw new Error("Capture ID already used for a different message");
       }
       if (!previous) {
@@ -237,11 +217,7 @@ export class Store {
           input.text,
           input.source,
           // Keep only refs to records that exist, at most five.
-          JSON.stringify(
-            [...new Set(input.refs)]
-              .filter((ref) => this.getNode(ref))
-              .slice(0, 5),
-          ),
+          JSON.stringify([...new Set(input.refs)].filter((ref) => this.getNode(ref)).slice(0, 5)),
           new Date().toISOString(),
         );
         this.sql.exec("INSERT INTO deliveries (id) VALUES (?)", id);
@@ -251,15 +227,10 @@ export class Store {
     });
   }
   getCapture(id: string) {
-    return this.sql
-      .exec<CaptureRow>("SELECT * FROM captures WHERE id=?", id)
-      .toArray()[0];
+    return this.sql.exec<CaptureRow>("SELECT * FROM captures WHERE id=?", id).toArray()[0];
   }
   accepted(id: string) {
-    this.sql.exec(
-      "UPDATE deliveries SET state='accepted' WHERE id=? AND state='pending'",
-      id,
-    );
+    this.sql.exec("UPDATE deliveries SET state='accepted' WHERE id=? AND state='pending'", id);
   }
   result(id: string, result: unknown, done: boolean) {
     this.transaction(() => {
@@ -287,9 +258,8 @@ export class Store {
   }
   completed(id: string) {
     return (
-      this.sql
-        .exec("SELECT id FROM deliveries WHERE id=? AND state='done'", id)
-        .toArray().length > 0
+      this.sql.exec("SELECT id FROM deliveries WHERE id=? AND state='done'", id).toArray().length >
+      0
     );
   }
   health(component: string, error?: unknown) {
@@ -331,16 +301,12 @@ export class Store {
   }
   diagnostics() {
     const count = (where: string) =>
-      this.sql
-        .exec<{ n: number }>(`SELECT count(*) AS n FROM deliveries ${where}`)
-        .toArray()[0].n;
+      this.sql.exec<{ n: number }>(`SELECT count(*) AS n FROM deliveries ${where}`).toArray()[0].n;
     return {
       rev: this.rev(),
       captures: {
         pending: count("WHERE state != 'done'"),
-        failed: count(
-          "WHERE json_extract(result,'$.status') IN ('unanswered','parked')",
-        ),
+        failed: count("WHERE json_extract(result,'$.status') IN ('unanswered','parked')"),
       },
       health: this.sql.exec("SELECT * FROM health").toArray(),
     };
@@ -349,9 +315,7 @@ export class Store {
   // ---- Nodes ----
 
   getNode(id: string): NodeRecord | null {
-    const row = this.sql
-      .exec<NodeRow>("SELECT * FROM nodes WHERE id=?", id)
-      .toArray()[0];
+    const row = this.sql.exec<NodeRow>("SELECT * FROM nodes WHERE id=?", id).toArray()[0];
     return row ? this.toNode(row) : null;
   }
   private toNode(row: NodeRow): NodeRecord {
@@ -489,14 +453,7 @@ export class Store {
       if (previous && previous.title !== record.title) {
         this.reindexEntriesOf(record.id);
       }
-      this.recordChange(
-        a.mutationId,
-        "node",
-        record.id,
-        previous,
-        record,
-        a.sourceId,
-      );
+      this.recordChange(a.mutationId, "node", record.id, previous, record, a.sourceId);
       this.bumpRev();
       return record;
     });
@@ -504,10 +461,7 @@ export class Store {
   /** Applies a patch to a node and validates the fields that don't involve links. */
   private buildNode(
     type: NodeType,
-    base: Pick<
-      NodeRecord,
-      "id" | "type" | "title" | "body" | "status" | "props" | "links"
-    >,
+    base: Pick<NodeRecord, "id" | "type" | "title" | "body" | "status" | "props" | "links">,
     patch: NodePatch,
   ) {
     for (const key of Object.keys(patch.props ?? {})) {
@@ -517,9 +471,7 @@ export class Store {
     }
     const status = patch.status ?? base.status;
     if (!type.statuses.includes(status)) {
-      throw new Error(
-        `Status for ${base.type} must be one of: ${type.statuses.join(", ")}`,
-      );
+      throw new Error(`Status for ${base.type} must be one of: ${type.statuses.join(", ")}`);
     }
     return {
       id: base.id,
@@ -531,20 +483,13 @@ export class Store {
       // Every relation the type allows is present, as [] when unused.
       links: {
         ...Object.fromEntries(
-          Object.keys(type.links).map((rel): [string, Array<string>] => [
-            rel,
-            [],
-          ]),
+          Object.keys(type.links).map((rel): [string, Array<string>] => [rel, []]),
         ),
         ...structuredClone(base.links),
       },
     };
   }
-  private checkLinks(
-    type: NodeType,
-    fromId: string,
-    links: Record<string, Array<string>>,
-  ) {
+  private checkLinks(type: NodeType, fromId: string, links: Record<string, Array<string>>) {
     for (const [rel, targets] of Object.entries(links)) {
       const rule = type.links[rel];
       if (!rule) {
@@ -563,9 +508,7 @@ export class Store {
           throw new Error(`Link "${rel}": no record with ID ${target}`);
         }
         if (!rule.to.includes(node.type)) {
-          throw new Error(
-            `Link "${rel}" must point to ${rule.to.join(" or ")}, not ${node.type}`,
-          );
+          throw new Error(`Link "${rel}" must point to ${rule.to.join(" or ")}, not ${node.type}`);
         }
       }
     }
@@ -586,11 +529,7 @@ export class Store {
       record.source_id,
     );
     for (const rel of Object.keys(links)) {
-      this.sql.exec(
-        "DELETE FROM links WHERE from_id=? AND rel=?",
-        record.id,
-        rel,
-      );
+      this.sql.exec("DELETE FROM links WHERE from_id=? AND rel=?", record.id, rel);
       for (const target of record.links[rel]) {
         this.sql.exec(
           "INSERT INTO links (from_id,rel,to_id) VALUES (?,?,?)",
@@ -605,11 +544,7 @@ export class Store {
   private indexNode(record: NodeRecord) {
     const extra = this.registry.type(record.type)?.searchText?.(record) ?? "";
     this.sql.exec("DELETE FROM search WHERE id=? AND kind='node'", record.id);
-    this.index(
-      record.id,
-      "node",
-      [record.title, record.body, extra].filter(Boolean).join("\n"),
-    );
+    this.index(record.id, "node", [record.title, record.body, extra].filter(Boolean).join("\n"));
   }
 
   // ---- Entries ----
@@ -628,10 +563,7 @@ export class Store {
       node_ids: this.sql
         .exec<{
           node_id: string;
-        }>(
-          "SELECT node_id FROM entry_nodes WHERE entry_id=? ORDER BY rowid",
-          row.id,
-        )
+        }>("SELECT node_id FROM entry_nodes WHERE entry_id=? ORDER BY rowid", row.id)
         .toArray()
         .map((r) => r.node_id),
       version: row.version,
@@ -653,11 +585,7 @@ export class Store {
     mutationId: string;
   }): EntryRecord | { deleted: true } {
     return this.transaction(() => {
-      const replay = this.replay<EntryRecord & { deleted?: true }>(
-        a.mutationId,
-        "entry",
-        a.id,
-      );
+      const replay = this.replay<EntryRecord & { deleted?: true }>(a.mutationId, "entry", a.id);
       if (replay) {
         return replay.deleted ? { deleted: true } : replay;
       }
@@ -685,9 +613,7 @@ export class Store {
         text: parse(entryText, a.text ?? previous?.text, "text"),
         occurred_on: parse(
           date.nullable(),
-          a.occurredOn === undefined
-            ? (previous?.occurred_on ?? null)
-            : a.occurredOn,
+          a.occurredOn === undefined ? (previous?.occurred_on ?? null) : a.occurredOn,
           "occurred_on",
         ),
         node_ids: [...new Set(a.nodeIds ?? previous?.node_ids ?? [])],
@@ -734,11 +660,7 @@ export class Store {
     );
     this.sql.exec("DELETE FROM entry_nodes WHERE entry_id=?", record.id);
     for (const id of record.node_ids) {
-      this.sql.exec(
-        "INSERT INTO entry_nodes (entry_id,node_id) VALUES (?,?)",
-        record.id,
-        id,
-      );
+      this.sql.exec("INSERT INTO entry_nodes (entry_id,node_id) VALUES (?,?)", record.id, id);
     }
     this.indexEntry(record.id);
   }
@@ -778,9 +700,7 @@ export class Store {
         ...nodeIds,
       )
       .toArray();
-    const facts = rows
-      .filter((row) => row.occurred_on === null)
-      .map((row) => this.toEntry(row));
+    const facts = rows.filter((row) => row.occurred_on === null).map((row) => this.toEntry(row));
     const timeline = rows
       .filter((row) => row.occurred_on !== null)
       .reverse()
@@ -817,20 +737,14 @@ export class Store {
         throw new Error(`No record with ID ${a.removeId}`);
       }
       if (keep.type !== remove.type) {
-        throw new Error(
-          `Cannot merge a ${remove.type} into a ${keep.type}; types must match`,
-        );
+        throw new Error(`Cannot merge a ${remove.type} into a ${keep.type}; types must match`);
       }
       const type = this.requireType(keep.type);
 
       // Outgoing links: copy to the kept node, unless that would make it link
       // to itself or give a single-target relation a second target.
       for (const [rel, targets] of Object.entries(remove.links)) {
-        if (
-          type.links[rel] &&
-          !type.links[rel].many &&
-          keep.links[rel]?.length
-        ) {
+        if (type.links[rel] && !type.links[rel].many && keep.links[rel]?.length) {
           continue;
         }
         for (const target of targets) {
@@ -851,11 +765,7 @@ export class Store {
         remove.id,
         keep.id,
       );
-      this.sql.exec(
-        "DELETE FROM links WHERE from_id=? OR to_id=?",
-        remove.id,
-        remove.id,
-      );
+      this.sql.exec("DELETE FROM links WHERE from_id=? OR to_id=?", remove.id, remove.id);
       const entryIds = this.sql
         .exec<{
           entry_id: string;
@@ -903,14 +813,7 @@ export class Store {
       for (const id of entryIds) {
         this.indexEntry(id);
       }
-      this.recordChange(
-        a.mutationId,
-        "node",
-        keep.id,
-        keep,
-        record,
-        a.sourceId,
-      );
+      this.recordChange(a.mutationId, "node", keep.id, keep, record, a.sourceId);
       this.recordChange(
         a.mutationId + ":removed",
         "node",
@@ -1042,10 +945,7 @@ export class Store {
       for (const input of file.nodes) {
         const previous = this.getNode(input.id);
         // The profile always exists, so an import updates it rather than adding one.
-        if (
-          previous &&
-          !(input.type === "profile" && previous.type === "profile")
-        ) {
+        if (previous && !(input.type === "profile" && previous.type === "profile")) {
           throw new Error(`Record ${input.id} already exists`);
         }
         const type = this.requireType(input.type);
@@ -1087,14 +987,7 @@ export class Store {
         this.checkLinks(type, record.id, links);
         type.validate?.(record, this);
         this.writeNode(record, links);
-        this.recordChange(
-          "import:" + record.id,
-          "node",
-          record.id,
-          previous,
-          record,
-          sourceId,
-        );
+        this.recordChange("import:" + record.id, "node", record.id, previous, record, sourceId);
       }
       for (const input of file.entries) {
         const record: EntryRecord = {
@@ -1109,14 +1002,7 @@ export class Store {
         };
         this.checkEntryNodes(record.node_ids);
         this.writeEntry(record, false);
-        this.recordChange(
-          "import:" + record.id,
-          "entry",
-          record.id,
-          null,
-          record,
-          sourceId,
-        );
+        this.recordChange("import:" + record.id, "entry", record.id, null, record, sourceId);
       }
       this.bumpRev();
       return { nodes: file.nodes.length, entries: file.entries.length };
@@ -1135,10 +1021,7 @@ export class Store {
         target: string;
         target_id: string;
         after_data: string;
-      }>(
-        "SELECT target,target_id,after_data FROM changes WHERE id=?",
-        mutationId,
-      )
+      }>("SELECT target,target_id,after_data FROM changes WHERE id=?", mutationId)
       .toArray()[0];
     if (!row) {
       return null;
@@ -1148,9 +1031,7 @@ export class Store {
     }
     return parseOwnJson<T>(row.after_data);
   }
-  private requireSource(
-    sourceId: string | undefined,
-  ): asserts sourceId is string {
+  private requireSource(sourceId: string | undefined): asserts sourceId is string {
     if (!sourceId) {
       throw new Error("No message is being processed");
     }

@@ -38,8 +38,7 @@ type RecordMetadata = {
 export type Item = ItemInput & RecordMetadata;
 export type ContextRecord = ContextInput & RecordMetadata;
 // A record as the store returns it.
-export type StoredRecord =
-  (Item & { kind: "item" }) | (ContextRecord & { kind: "context" });
+export type StoredRecord = (Item & { kind: "item" }) | (ContextRecord & { kind: "context" });
 
 // Parses JSON that this worker wrote itself, such as stored records. The
 // caller names the shape it expects, and it isn't checked.

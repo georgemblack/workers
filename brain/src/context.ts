@@ -6,18 +6,13 @@ export function contextForPrompt(
   const selected: Array<unknown> = [];
   const omitted: Array<{ id: string; title: string }> = [];
   let remaining = budget - 2200;
-  for (const record of [...records].sort(
-    (a, b) => Number(!!b.core) - Number(!!a.core),
-  )) {
+  for (const record of [...records].sort((a, b) => Number(!!b.core) - Number(!!a.core))) {
     const serialized = JSON.stringify(record);
     if (serialized.length <= remaining) {
       selected.push(record);
       remaining -= serialized.length + 1;
     } else if (
-      JSON.stringify(omitted).length +
-        record.id.length +
-        record.title.length +
-        30 <
+      JSON.stringify(omitted).length + record.id.length + record.title.length + 30 <
       2000
     ) {
       omitted.push({ id: record.id, title: record.title });

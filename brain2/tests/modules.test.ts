@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { z } from "zod";
 import { validateToolArguments } from "@earendil-works/pi-ai";
 import { Store } from "../src/store";
@@ -29,10 +29,7 @@ function openStore(reg = registry) {
   };
   return new Store(sql, (fn) => fn(), reg);
 }
-const context = (
-  reg: ToolContext["registry"] = registry,
-  store = openStore(reg),
-): ToolContext => ({
+const context = (reg: ToolContext["registry"] = registry, store = openStore(reg)): ToolContext => ({
   store,
   registry: reg,
   currentSource: async () => undefined,
@@ -54,10 +51,7 @@ const plain = {
 
 it("refuses duplicate type names and links to unknown types", () => {
   expect(() =>
-    createRegistry([
-      module("a", { thing: plain }),
-      module("b", { thing: plain }),
-    ]),
+    createRegistry([module("a", { thing: plain }), module("b", { thing: plain })]),
   ).toThrow(/defined twice/);
   expect(() =>
     createRegistry([
@@ -92,9 +86,7 @@ it("generates the expected tools and schemas", () => {
     "update_followup",
   ]);
   // Schema changes should show up in review.
-  expect(
-    Object.fromEntries(tools.map((t) => [t.name, t.parameters])),
-  ).toMatchSnapshot();
+  expect(Object.fromEntries(tools.map((t) => [t.name, t.parameters]))).toMatchSnapshot();
 });
 
 it("lets the model clear nullable fields and has Pi reject wrong types", () => {
@@ -125,21 +117,15 @@ it("lets the model clear nullable fields and has Pi reject wrong types", () => {
     version: 1,
     due: null,
   });
-  expect(
-    call({ title: "Call the dentist", due: "2026-12-01" }, create),
-  ).toMatchObject({
+  expect(call({ title: "Call the dentist", due: "2026-12-01" }, create)).toMatchObject({
     due: "2026-12-01",
   });
-  expect(() => call({ id: "r1", version: 1, tags: { a: 1 } })).toThrow(
-    /Validation failed/,
-  );
+  expect(() => call({ id: "r1", version: 1, tags: { a: 1 } })).toThrow(/Validation failed/);
   expect(() => call({ version: 1 })).toThrow(/Validation failed/);
-  expect(() =>
-    call({ title: "x", links: { about: "r1-not-a-list" } }, create),
-  ).toThrow(/Validation failed/);
-  expect(() => call({ title: "x", status: "maybe" }, create)).toThrow(
+  expect(() => call({ title: "x", links: { about: "r1-not-a-list" } }, create)).toThrow(
     /Validation failed/,
   );
+  expect(() => call({ title: "x", status: "maybe" }, create)).toThrow(/Validation failed/);
 });
 
 it("keeps the assembled prompt under 40,000 characters with 300 notes", async () => {

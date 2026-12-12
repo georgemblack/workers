@@ -33,14 +33,11 @@ export type SavedPlan = {
   generated_at: string;
   plan: DashboardPlan;
 };
-export const active = (item: Item) =>
-  !["done", "dropped"].includes(item.status);
+export const active = (item: Item) => !["done", "dropped"].includes(item.status);
 /** Active items with no active parent; everything else nests beneath one. */
 export function topLevel(items: Array<Item>) {
   const open = new Set(items.flatMap((i) => (active(i) ? [i.id] : [])));
-  return items.filter(
-    (i) => open.has(i.id) && !(i.parent_id && open.has(i.parent_id)),
-  );
+  return items.filter((i) => open.has(i.id) && !(i.parent_id && open.has(i.parent_id)));
 }
 export function validatePlan(input: unknown, items: Array<Item>) {
   const plan = planInput.parse(input);
@@ -64,11 +61,7 @@ export function validatePlan(input: unknown, items: Array<Item>) {
   }
   return plan;
 }
-export function organizerInput(
-  items: Array<Item>,
-  areas: Array<Area>,
-  previous?: DashboardPlan,
-) {
+export function organizerInput(items: Array<Item>, areas: Array<Area>, previous?: DashboardPlan) {
   const open = items.filter(active);
   return {
     areas,
@@ -89,8 +82,7 @@ function localDate(now: Date, timezone: string) {
     .toPlainDate()
     .toString();
 }
-const daysBetween = (from: string, to: string) =>
-  Temporal.PlainDate.from(from).until(to).days;
+const daysBetween = (from: string, to: string) => Temporal.PlainDate.from(from).until(to).days;
 /** A short, readable timing line such as "By Nov 30" or "Mid-November". */
 export function subtitle(item: Item, today: string) {
   if (item.target) {
@@ -104,8 +96,7 @@ export function subtitle(item: Item, today: string) {
     weekday: days > 1 && days < 7 ? "short" : undefined,
     month: "short",
     day: "numeric",
-    year:
-      item.due_date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
+    year: item.due_date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
   });
   if (item.status === "waiting") {
     return days <= 0 ? "Follow up now" : `Follow up ${date}`;
@@ -146,10 +137,7 @@ export function buildDashboard(
   const childrenOf = new Map<string, Array<Item>>();
   for (const item of open) {
     if (item.parent_id) {
-      childrenOf.set(item.parent_id, [
-        ...(childrenOf.get(item.parent_id) ?? []),
-        item,
-      ]);
+      childrenOf.set(item.parent_id, [...(childrenOf.get(item.parent_id) ?? []), item]);
     }
   }
   const tree = (item: Item, seen = new Set<string>()): DashboardItem => {
@@ -165,8 +153,7 @@ export function buildDashboard(
     };
   };
   // High priority, due within a week, or a follow-up that has come due.
-  const soon = (item: Item) =>
-    !!item.due_date && daysBetween(today, item.due_date) <= 7;
+  const soon = (item: Item) => !!item.due_date && daysBetween(today, item.due_date) <= 7;
   const priorities = open
     .filter((item) =>
       item.status === "waiting"
@@ -184,9 +171,8 @@ export function buildDashboard(
     }
   }
   const areaFor = (item: Item) =>
-    [item.area_id, membership.get(item.id)].find(
-      (id): id is string => !!id && areaMap.has(id),
-    ) ?? "other";
+    [item.area_id, membership.get(item.id)].find((id): id is string => !!id && areaMap.has(id)) ??
+    "other";
   const roots = topLevel(items);
   const order = [
     ...new Set([

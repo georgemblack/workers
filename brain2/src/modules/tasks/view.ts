@@ -10,8 +10,7 @@ type Task = NodeRecord & {
   };
 };
 
-const daysBetween = (from: string, to: string) =>
-  Temporal.PlainDate.from(from).until(to).days;
+const daysBetween = (from: string, to: string) => Temporal.PlainDate.from(from).until(to).days;
 const parentOf = (task: NodeRecord) => task.links.parent?.[0];
 
 const priorityLevels = new Set(["high", "normal", "low"]);
@@ -116,8 +115,7 @@ export function view(store: Store, today: string): TasksView {
     .filter((task) =>
       task.status === "waiting"
         ? !!task.props.due_date && task.props.due_date <= today
-        : task.status === "open" &&
-          (task.props.priority === "high" || soon(task)),
+        : task.status === "open" && (task.props.priority === "high" || soon(task)),
     )
     .sort(compare)
     .map((task) => ({ ...tree(task), children: [] }));

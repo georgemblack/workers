@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, expect, it } from "vitest";
+import { beforeAll, afterAll, expect, it } from "vite-plus/test";
 import { createRuntime, reply } from "../scripts/runtime.mjs";
 
 const file = (nodes) => ({
@@ -67,10 +67,7 @@ it("imports once and refuses the same file again", async () => {
   expect((await post(good, false)).status).toBe(200);
   const shown = await areas();
   expect(
-    shown.map((a) => [
-      a.title,
-      a.items.map((i) => [i.title, i.children.map((c) => c.title)]),
-    ]),
+    shown.map((a) => [a.title, a.items.map((i) => [i.title, i.children.map((c) => c.title)])]),
   ).toEqual([["Home", [["Plan garden beds", ["Buy seeds"]]]]]);
   const again = await post(good, true);
   expect(again.status).toBe(400);
@@ -83,13 +80,9 @@ it("serves the import page and accepts files larger than a message", async () =>
   const page = await app.request("/admin/import");
   expect(page.status).toBe(200);
   expect(await page.text()).toContain('<script src="/app.js" defer></script>');
-  const big = file([
-    node("area_big", "area", "Big", { body: "x".repeat(11_000) }),
-  ]);
+  const big = file([node("area_big", "area", "Big", { body: "x".repeat(11_000) })]);
   for (let i = 0; i < 20; i++) {
-    big.nodes.push(
-      node(`area_${i}`, "area", `Area ${i}`, { body: "y".repeat(11_000) }),
-    );
+    big.nodes.push(node(`area_${i}`, "area", `Area ${i}`, { body: "y".repeat(11_000) }));
   }
   expect((await post(big, true)).status).toBe(200);
 });

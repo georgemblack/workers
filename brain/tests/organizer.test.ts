@@ -1,4 +1,4 @@
-import { expect, it, vi, afterEach } from "vitest";
+import { expect, it, vi, afterEach } from "vite-plus/test";
 import type { Store } from "../src/store";
 vi.mock("agents/lifecycle", () => ({
   LifecycleCapability: class {

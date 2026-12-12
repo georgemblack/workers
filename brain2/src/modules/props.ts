@@ -10,10 +10,7 @@ export function stringProp(node: NodeRecord, key: string): string | undefined {
 }
 
 /** A list-of-text field, or undefined when it's missing. */
-export function stringListProp(
-  node: NodeRecord,
-  key: string,
-): Array<string> | undefined {
+export function stringListProp(node: NodeRecord, key: string): Array<string> | undefined {
   const value = node.props[key];
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === "string")

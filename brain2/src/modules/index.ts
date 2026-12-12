@@ -26,9 +26,7 @@ export function createRegistry(list: Array<Module>): TypeRegistry & {
     for (const [rel, rule] of Object.entries(type.links)) {
       for (const target of rule.to) {
         if (!types.has(target)) {
-          throw new Error(
-            `Link "${rel}" on "${name}" points to unknown type "${target}"`,
-          );
+          throw new Error(`Link "${rel}" on "${name}" points to unknown type "${target}"`);
         }
       }
     }

@@ -65,7 +65,7 @@ Captures are indexed into `search` as `message` when stored (move that into `cap
 ## Constructor
 
 ```ts
-new Store(sql, transaction, registry)
+new Store(sql, transaction, registry);
 // registry: { type(name): NodeType | undefined }   — see contracts.md
 ```
 

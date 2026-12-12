@@ -1,5 +1,5 @@
 import { runInNewContext } from "node:vm";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { renderMarkdown } from "../src/markdown";
 import { page } from "../src/ui";
 
@@ -73,13 +73,9 @@ function openChat() {
 
 it("inserts formatted replies in chat while keeping user messages as escaped text", async () => {
   const element = openChat();
-  await vi.waitFor(() =>
-    expect(element("messages").innerHTML).toContain("<strong>Saved</strong>"),
-  );
+  await vi.waitFor(() => expect(element("messages").innerHTML).toContain("<strong>Saved</strong>"));
   expect(element("messages").innerHTML).toContain("<li>Buy diapers</li>");
-  expect(element("messages").innerHTML).toContain(
-    "&lt;b&gt;my message&lt;/b&gt;",
-  );
+  expect(element("messages").innerHTML).toContain("&lt;b&gt;my message&lt;/b&gt;");
   expect(element("messages").innerHTML).not.toContain("<b>my message</b>");
 });
 

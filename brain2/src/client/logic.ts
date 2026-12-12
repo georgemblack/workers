@@ -7,9 +7,7 @@ export const maxRefs = 5;
 
 /** Poll fast while a reply is being worked on, slowly otherwise. */
 export function pollInterval(state: StateResponse | null) {
-  return state?.messages.some(
-    (m) => m.status === "queued" || m.status === "running",
-  )
+  return state?.messages.some((m) => m.status === "queued" || m.status === "running")
     ? 2000
     : 10_000;
 }
@@ -38,9 +36,7 @@ export function filterPeople(people: Array<PersonRow>, query: string) {
     return people;
   }
   return people.filter((p) =>
-    [p.name, p.subtitle, ...p.aliases].some((value) =>
-      value.toLowerCase().includes(q),
-    ),
+    [p.name, p.subtitle, ...p.aliases].some((value) => value.toLowerCase().includes(q)),
   );
 }
 
@@ -56,7 +52,5 @@ export function pendingMessage(
   refs: Array<string>,
   newId: () => string,
 ): Pending {
-  return saved?.text === text
-    ? { ...saved, refs }
-    : { id: newId(), text, refs };
+  return saved?.text === text ? { ...saved, refs } : { id: newId(), text, refs };
 }

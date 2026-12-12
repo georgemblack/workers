@@ -8,18 +8,18 @@ Steps marked 🧑 need George (account access or a decision). Do everything else
 
 ## Files
 
-| Create | From |
-|---|---|
-| `package.json`, `tsconfig.json`, `pnpm-workspace.yaml`, `.dev.vars.example`, `patches/` | Copy from `../brain`, then edit as below. |
-| `.gitignore` | brain's, plus `src/generated/`. Must contain `.cloudflare/`. |
-| `cloudflare.config.ts` | brain's, edited as below. |
-| `src/access.ts`, `src/ai.ts`, `src/model.ts`, `src/markdown.ts` | Copy unchanged. |
-| `src/background.ts` | Copy; remove the `index` callback and `indexEnabled` (no vector indexing). |
-| `src/store.ts` | New, captures and deliveries only (plan 02 adds the rest). |
-| `src/agent.ts` | New, trimmed from brain's `agent.ts`. |
-| `src/index.ts` | brain's, routes edited as below. |
-| `scripts/runtime.mjs` | Copy; rename the class and binding to `Brain2`. |
-| `tests/access.test.ts`, `ai.test.ts`, `model.test.ts`, `chat.test.ts`, `runtime.test.mjs` | Port. |
+| Create                                                                                    | From                                                                       |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `package.json`, `tsconfig.json`, `pnpm-workspace.yaml`, `.dev.vars.example`, `patches/`   | Copy from `../brain`, then edit as below.                                  |
+| `.gitignore`                                                                              | brain's, plus `src/generated/`. Must contain `.cloudflare/`.               |
+| `cloudflare.config.ts`                                                                    | brain's, edited as below.                                                  |
+| `src/access.ts`, `src/ai.ts`, `src/model.ts`, `src/markdown.ts`                           | Copy unchanged.                                                            |
+| `src/background.ts`                                                                       | Copy; remove the `index` callback and `indexEnabled` (no vector indexing). |
+| `src/store.ts`                                                                            | New, captures and deliveries only (plan 02 adds the rest).                 |
+| `src/agent.ts`                                                                            | New, trimmed from brain's `agent.ts`.                                      |
+| `src/index.ts`                                                                            | brain's, routes edited as below.                                           |
+| `scripts/runtime.mjs`                                                                     | Copy; rename the class and binding to `Brain2`.                            |
+| `tests/access.test.ts`, `ai.test.ts`, `model.test.ts`, `chat.test.ts`, `runtime.test.mjs` | Port.                                                                      |
 
 `AGENTS.md` and `README.md` already exist; update the "Status" line in `AGENTS.md` when this plan lands.
 

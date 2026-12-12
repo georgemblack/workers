@@ -5,8 +5,7 @@ const statuses = new Set(["open", "waiting", "someday", "done", "dropped"]);
 const closed = new Set(["done", "dropped"]);
 const priorities = new Set(["high", "normal", "low"]);
 // Same rule as the task type in brain2: labels must stay true over time.
-const relative =
-  /\b(today|tonight|tomorrow|yesterday|this|next|weekend|now|soon)\b/i;
+const relative = /\b(today|tonight|tomorrow|yesterday|this|next|weekend|now|soon)\b/i;
 const maxBody = 12_000;
 
 /**
@@ -15,9 +14,7 @@ const maxBody = 12_000;
  */
 export function transform(data) {
   if (data?.format !== "brain-export" || data?.version !== 1) {
-    throw new Error(
-      "Not a brain export (expected format brain-export, version 1)",
-    );
+    throw new Error("Not a brain export (expected format brain-export, version 1)");
   }
   const tables = data.tables ?? {};
   const records = tables.brain_records ?? [];
@@ -89,9 +86,7 @@ export function transform(data) {
       summary.parents_dropped++;
     }
     const parent = parentOf(item);
-    const parentClosed = parent
-      ? closed.has(itemById.get(parent).data.status ?? "open")
-      : false;
+    const parentClosed = parent ? closed.has(itemById.get(parent).data.status ?? "open") : false;
     const topLevel = !parent || parentClosed;
 
     let label = (d.target ?? "").trim();
@@ -100,8 +95,7 @@ export function transform(data) {
       label = "";
     }
     const about = (d.context_ids ?? []).filter((id) => noteIds.has(id));
-    summary.context_links_dropped +=
-      (d.context_ids ?? []).length - about.length;
+    summary.context_links_dropped += (d.context_ids ?? []).length - about.length;
 
     const links = {};
     if (parent) {
@@ -111,13 +105,9 @@ export function transform(data) {
       links.about = about;
     }
     if (topLevel) {
-      const explicit =
-        d.area_id && areaIds.has("area_" + d.area_id)
-          ? "area_" + d.area_id
-          : null;
+      const explicit = d.area_id && areaIds.has("area_" + d.area_id) ? "area_" + d.area_id : null;
       const planned = planArea.get(item.id);
-      const area =
-        explicit ?? (planned && areaIds.has(planned) ? planned : null);
+      const area = explicit ?? (planned && areaIds.has(planned) ? planned : null);
       if (area) {
         links.in_area = [area];
       } else if (!closed.has(status)) {
@@ -217,8 +207,7 @@ export function compare(data, state, today) {
   const check = (name, expected, actual) => {
     const want = [...expected].sort(byText);
     const got = [...actual].sort(byText);
-    const same =
-      want.length === got.length && want.every((id, n) => id === got[n]);
+    const same = want.length === got.length && want.every((id, n) => id === got[n]);
     if (same) {
       lines.push(`OK ${name} (${want.length})`);
     } else {
@@ -252,20 +241,13 @@ export function compare(data, state, today) {
     roots.map((r) => r.id),
   );
   for (const parent of open) {
-    const expected = open
-      .filter((i) => i.parent_id === parent.id)
-      .map((i) => i.id);
+    const expected = open.filter((i) => i.parent_id === parent.id).map((i) => i.id);
     if (expected.length || children.get(parent.id)?.length) {
-      check(
-        `children of ${parent.id}`,
-        expected,
-        children.get(parent.id) ?? [],
-      );
+      check(`children of ${parent.id}`, expected, children.get(parent.id) ?? []);
     }
   }
   // brain's rule: open and (high or due within 7 days), or a follow-up that has come due.
-  const days = (date) =>
-    Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+  const days = (date) => Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
   const priority = open.filter((i) =>
     i.status === "waiting"
       ? !!i.due_date && i.due_date <= today

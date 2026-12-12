@@ -26,9 +26,7 @@ const platform = await getPlatformProxy({
 });
 
 const scenarios = [];
-for (const file of (await readdir("tests/eval"))
-  .filter((f) => f.endsWith(".mjs"))
-  .sort()) {
+for (const file of (await readdir("tests/eval")).filter((f) => f.endsWith(".mjs")).sort()) {
   for (const scenario of (await import(`../tests/eval/${file}`)).scenarios) {
     if (scenario.name.includes(filter)) {
       scenarios.push(scenario);
@@ -41,34 +39,27 @@ try {
   for (const scenario of scenarios) {
     // A fresh runtime per scenario, so each starts from an empty store.
     const app = await createRuntime(async ({ model, input, options }) => {
-      const response = rawResponse(
-        await platform.env.AI.run(model, input, options),
-      );
+      const response = rawResponse(await platform.env.AI.run(model, input, options));
       return new Response(await response.text(), {
         status: response.status,
         headers: response.headers,
       });
     });
     try {
-      const storage = await app.runtime.unsafeGetDurableObjectStorage(
-        "brain2-test",
-        "Brain2",
-        { name: "personal" },
-      );
+      const storage = await app.runtime.unsafeGetDurableObjectStorage("brain2-test", "Brain2", {
+        name: "personal",
+      });
       const rows = async (query) => [...(await storage.exec(query))];
       let n = 0;
       const replies = [];
       // A message is text, or { text, ref } where ref is part of the title of
       // a record the user tapped before sending (the shortest match wins).
       const say = async (message) => {
-        const { text, ref } =
-          typeof message === "string" ? { text: message } : message;
+        const { text, ref } = typeof message === "string" ? { text: message } : message;
         const id = `eval-${++n}`;
         const refs = ref
           ? (await rows("SELECT id, title FROM nodes"))
-              .filter((node) =>
-                node.title.toLowerCase().includes(ref.toLowerCase()),
-              )
+              .filter((node) => node.title.toLowerCase().includes(ref.toLowerCase()))
               .sort((x, y) => x.title.length - y.title.length)
               .slice(0, 1)
               .map((node) => node.id)
@@ -125,10 +116,7 @@ try {
     }
   }
 } finally {
-  await writeFile(
-    ".cloudflare/agent-evaluation.json",
-    JSON.stringify(results, null, 2),
-  );
+  await writeFile(".cloudflare/agent-evaluation.json", JSON.stringify(results, null, 2));
   await platform.dispose();
 }
 if (results.some((r) => r.problems.length)) {

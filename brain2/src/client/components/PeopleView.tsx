@@ -10,13 +10,7 @@ const shortDate = (date: string) =>
     day: "numeric",
   });
 
-function Person({
-  person,
-  onOpen,
-}: {
-  person: PersonRow;
-  onOpen: (ref: Ref) => void;
-}) {
+function Person({ person, onOpen }: { person: PersonRow; onOpen: (ref: Ref) => void }) {
   return (
     <li class="item">
       <button
@@ -148,8 +142,7 @@ export function PeopleView({
             {view.recent.map((r) => (
               <li class="item" key={r.id}>
                 <div class="meta">
-                  {shortDate(r.occurred_on)} ·{" "}
-                  {r.people.map((p) => p.name).join(", ")}
+                  {shortDate(r.occurred_on)} · {r.people.map((p) => p.name).join(", ")}
                 </div>
                 <div class="title">{r.text}</div>
               </li>

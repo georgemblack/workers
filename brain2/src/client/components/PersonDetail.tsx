@@ -26,13 +26,7 @@ function relation(link: LinkedNode, outgoing: boolean) {
   return null;
 }
 
-function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: preact.ComponentChildren;
-}) {
+function Section({ title, children }: { title: string; children: preact.ComponentChildren }) {
   return (
     <section class="section">
       <h2>{title}</h2>
@@ -78,18 +72,10 @@ export function PersonDetail({
   ].filter((f) => f.label && f.link.type === "person");
   const groups = detail.linked.filter((l) => l.rel === "member_of");
   const members = detail.backlinks.filter((l) => l.rel === "member_of");
-  const followups = detail.backlinks.filter(
-    (l) => l.type === "followup" && l.status === "open",
-  );
-  const tasks = detail.backlinks.filter(
-    (l) => l.type === "task" && !closedTask.has(l.status),
-  );
+  const followups = detail.backlinks.filter((l) => l.type === "followup" && l.status === "open");
+  const tasks = detail.backlinks.filter((l) => l.type === "task" && !closedTask.has(l.status));
   const open = (l: LinkedNode) => (
-    <button
-      type="button"
-      class="pick"
-      onClick={() => onOpen({ id: l.id, title: l.title })}
-    >
+    <button type="button" class="pick" onClick={() => onOpen({ id: l.id, title: l.title })}>
       {l.title}
     </button>
   );

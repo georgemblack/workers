@@ -9,24 +9,24 @@ All dates are `YYYY-MM-DD` strings in the user's timezone (`TIMEZONE`). All time
 ```ts
 /** A node as the store returns it and as tools return it to the model. */
 type NodeRecord = {
-  id: string;                 // "<type>_<10 random base36 chars>", or a legacy brain ID
+  id: string; // "<type>_<10 random base36 chars>", or a legacy brain ID
   type: string;
   title: string;
   body: string;
   status: string;
-  props: Record<string, unknown>;      // validated by the type's schema
-  links: Record<string, string[]>;     // outgoing only: rel → target IDs (always arrays)
-  version: number;            // starts at 1
+  props: Record<string, unknown>; // validated by the type's schema
+  links: Record<string, string[]>; // outgoing only: rel → target IDs (always arrays)
+  version: number; // starts at 1
   created_at: string;
   updated_at: string;
-  source_id: string;          // capture that caused the latest change
+  source_id: string; // capture that caused the latest change
 };
 
 type EntryRecord = {
-  id: string;                 // "entry_<10 random base36 chars>"
-  text: string;               // max 2,000 chars
+  id: string; // "entry_<10 random base36 chars>"
+  text: string; // max 2,000 chars
   occurred_on: string | null; // null = standing fact
-  node_ids: string[];         // at least one
+  node_ids: string[]; // at least one
   version: number;
   created_at: string;
   updated_at: string;
@@ -34,10 +34,10 @@ type EntryRecord = {
 };
 
 type Capture = {
-  id: string;                 // client UUID or server UUID
+  id: string; // client UUID or server UUID
   text: string;
   source: "chat" | "apple-shortcuts" | "api" | "import";
-  refs: string[];             // node IDs the user tapped or was viewing; validated, max 5
+  refs: string[]; // node IDs the user tapped or was viewing; validated, max 5
   created_at: string;
   hidden: boolean;
 };
@@ -48,49 +48,49 @@ Limits: title 1–300 chars; body ≤ 12,000; entry text 1–2,000; capture text
 ## Modules
 
 ```ts
-type LinkRule = { to: string[]; many: boolean };   // allowed target node types
+type LinkRule = { to: string[]; many: boolean }; // allowed target node types
 
 interface NodeType {
-  props: z.ZodObject;                  // fields beyond title/body/status; every field optional or defaulted
-  statuses: readonly [string, ...string[]];   // first is the default
-  closed?: readonly string[];          // statuses left out of active views and prompt indexes
+  props: z.ZodObject; // fields beyond title/body/status; every field optional or defaulted
+  statuses: readonly [string, ...string[]]; // first is the default
+  closed?: readonly string[]; // statuses left out of active views and prompt indexes
   links: Record<string, LinkRule>;
-  describe: string;                    // one paragraph used in generated tool descriptions
-  searchText?(node: NodeRecord): string;        // extra text to index beyond title + body
-  validate?(node: NodeRecord, store: Store): void;  // throws Error with a model-readable message
+  describe: string; // one paragraph used in generated tool descriptions
+  searchText?(node: NodeRecord): string; // extra text to index beyond title + body
+  validate?(node: NodeRecord, store: Store): void; // throws Error with a model-readable message
 }
 
 interface Module {
-  id: string;                          // "core" | "tasks" | "people" | ...
-  title: string | null;                // dashboard tab label; null = no tab
+  id: string; // "core" | "tasks" | "people" | ...
+  title: string | null; // dashboard tab label; null = no tab
   types: Record<string, NodeType>;
   instructions: string;
-  index(store: Store, today: string): unknown;       // compact JSON for the prompt
-  view?(store: Store, today: string): unknown;       // dashboard view model (required when title is set)
+  index(store: Store, today: string): unknown; // compact JSON for the prompt
+  view?(store: Store, today: string): unknown; // dashboard view model (required when title is set)
 }
 ```
 
 Type names are globally unique. Registered types and their owners:
 
-| Module | Types |
-|---|---|
-| core | `note`, `profile` |
-| tasks | `task`, `area` |
+| Module | Types                         |
+| ------ | ----------------------------- |
+| core   | `note`, `profile`             |
+| tasks  | `task`, `area`                |
 | people | `person`, `group`, `followup` |
 
 Link relations (source → targets, cardinality):
 
-| Rel | From | To | Many |
-|---|---|---|---|
-| `parent` | task | task | no |
-| `in_area` | task | area | no |
-| `about` | task | person, group, note | yes |
-| `about` | followup | person, group | yes |
-| `member_of` | person | group | yes |
-| `member_of` | group | group | yes |
-| `spouse_of` | person | person | no |
-| `child_of` | person | person | yes |
-| `sibling_of` | person | person | yes |
+| Rel          | From     | To                  | Many |
+| ------------ | -------- | ------------------- | ---- |
+| `parent`     | task     | task                | no   |
+| `in_area`    | task     | area                | no   |
+| `about`      | task     | person, group, note | yes  |
+| `about`      | followup | person, group       | yes  |
+| `member_of`  | person   | group               | yes  |
+| `member_of`  | group    | group               | yes  |
+| `spouse_of`  | person   | person              | no   |
+| `child_of`   | person   | person              | yes  |
+| `sibling_of` | person   | person              | yes  |
 
 ## Tools (names and parameters the model sees)
 
@@ -130,32 +130,40 @@ Every route requires Access (or the localhost dev bypass). Service tokens may on
 
 ```ts
 // POST /api/messages          → 202
-type MessageRequest = { text: string; id?: string; source?: "chat" | "apple-shortcuts" | "api"; refs?: string[] };
+type MessageRequest = {
+  text: string;
+  id?: string;
+  source?: "chat" | "apple-shortcuts" | "api";
+  refs?: string[];
+};
 type MessageResponse = { id: string; accepted: boolean };
 // 400 invalid body · 409 same id, different text · 413 too large · 415 not JSON
 
 // GET /api/state?rev=<number>  → 204 when unchanged, else 200
 type StateResponse = {
   rev: number;
-  messages: ChatMessage[];                 // last 30 visible captures, oldest first
-  tabs: { id: string; title: string }[];   // modules with a view, in registry order
-  views: { tasks: TasksView; people: PeopleView };   // keyed by module id
+  messages: ChatMessage[]; // last 30 visible captures, oldest first
+  tabs: { id: string; title: string }[]; // modules with a view, in registry order
+  views: { tasks: TasksView; people: PeopleView }; // keyed by module id
 };
 type ChatMessage = {
-  id: string; text: string; source: Capture["source"]; created_at: string;
+  id: string;
+  text: string;
+  source: Capture["source"];
+  created_at: string;
   refs: { id: string; title: string }[];
   status: "queued" | "running" | "done" | "unanswered" | "parked";
-  reply_html: string;                      // rendered Markdown; "" until done
-  detail?: string;                         // failure reason for "unanswered"
+  reply_html: string; // rendered Markdown; "" until done
+  detail?: string; // failure reason for "unanswered"
 };
 
 // GET /api/nodes/:id           → 200 NodeDetail | 404
 type NodeDetail = {
   node: NodeRecord;
-  linked: LinkedNode[];                    // outgoing
-  backlinks: LinkedNode[];                 // incoming
-  facts: EntryRecord[];                    // undated, oldest first
-  timeline: EntryRecord[];                 // dated, newest first, max 100; includes entries on the node's households
+  linked: LinkedNode[]; // outgoing
+  backlinks: LinkedNode[]; // incoming
+  facts: EntryRecord[]; // undated, oldest first
+  timeline: EntryRecord[]; // dated, newest first, max 100; includes entries on the node's households
 };
 type LinkedNode = { rel: string; id: string; type: string; title: string; status: string };
 
@@ -170,19 +178,25 @@ type LinkedNode = { rel: string; id: string; type: string; title: string; status
 type Row = { id: string; title: string; subtitle: string; children: Row[] };
 
 type TasksView = {
-  priorities: Row[];                               // children always []
-  areas: { id: string; title: string; items: Row[] }[];   // empty areas omitted; "Other" last
+  priorities: Row[]; // children always []
+  areas: { id: string; title: string; items: Row[] }[]; // empty areas omitted; "Other" last
 };
 
-type PersonRow = { id: string; name: string; aliases: string[]; subtitle: string };   // subtitle = how_i_know
+type PersonRow = { id: string; name: string; aliases: string[]; subtitle: string }; // subtitle = how_i_know
 type PeopleView = {
   catch_up: { person: PersonRow; followups: { id: string; title: string; since: string }[] }[];
-  birthdays: { id: string; name: string; date: string; in_days: number }[];      // next 30 days
-  recent: { id: string; text: string; occurred_on: string; people: { id: string; name: string }[] }[];  // newest 10
+  birthdays: { id: string; name: string; date: string; in_days: number }[]; // next 30 days
+  recent: {
+    id: string;
+    text: string;
+    occurred_on: string;
+    people: { id: string; name: string }[];
+  }[]; // newest 10
   circles: {
-    id: string | null; title: string;              // null id = "Everyone else"
+    id: string | null;
+    title: string; // null id = "Everyone else"
     households: { id: string; title: string; people: PersonRow[] }[];
-    people: PersonRow[];                           // circle members not in a listed household
+    people: PersonRow[]; // circle members not in a listed household
   }[];
 };
 ```
@@ -194,9 +208,15 @@ type ImportFile = {
   format: "brain2-import";
   version: 1;
   nodes: {
-    id: string; type: string; title: string; body: string; status: string;
-    props: Record<string, unknown>; links: Record<string, string[]>;
-    created_at?: string; updated_at?: string;
+    id: string;
+    type: string;
+    title: string;
+    body: string;
+    status: string;
+    props: Record<string, unknown>;
+    links: Record<string, string[]>;
+    created_at?: string;
+    updated_at?: string;
   }[];
   entries: { text: string; occurred_on: string | null; node_ids: string[] }[];
 };

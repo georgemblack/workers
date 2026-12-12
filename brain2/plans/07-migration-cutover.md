@@ -28,16 +28,16 @@ Item `data` fields: `title, notes, status, priority, parent_id, area_id, due_dat
 
 Mapping:
 
-| brain | brain2 |
-|---|---|
-| Area `{id, title}` | Node `id: "area_" + id`, type `area`, status `active`. |
-| Item | Node with the same `id`, type `task`. `title`; `body` = `notes`; `status`, `priority`, `due_date` copied; `updated_at` copied. |
-| `target` | `due_label`, unless empty or it matches the relative-word pattern from plan 04, in which case `null`. Truncate to 40 chars. |
-| `parent_id` | `links.parent`, if the parent exists in the export; otherwise dropped and reported. |
-| Area for an item | First match: its `area_id`; else the group containing it in the saved dashboard plan; else none. Only emitted as `links.in_area` when the item is top-level (no parent, or parent closed) — for a non-closed top-level item with no match, create and use area `area_other` ("Other"). Closed items with no match get no area. |
-| `context_ids` | `links.about` to the migrated notes that exist. |
-| Context | Node with the same `id`, type `note`, status `active`; `body` = `body + "\n\nSource: " + evidence`. |
-| Captures, changes, Pi tables, deliveries | Not migrated. |
+| brain                                    | brain2                                                                                                                                                                                                                                                                                                                         |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Area `{id, title}`                       | Node `id: "area_" + id`, type `area`, status `active`.                                                                                                                                                                                                                                                                         |
+| Item                                     | Node with the same `id`, type `task`. `title`; `body` = `notes`; `status`, `priority`, `due_date` copied; `updated_at` copied.                                                                                                                                                                                                 |
+| `target`                                 | `due_label`, unless empty or it matches the relative-word pattern from plan 04, in which case `null`. Truncate to 40 chars.                                                                                                                                                                                                    |
+| `parent_id`                              | `links.parent`, if the parent exists in the export; otherwise dropped and reported.                                                                                                                                                                                                                                            |
+| Area for an item                         | First match: its `area_id`; else the group containing it in the saved dashboard plan; else none. Only emitted as `links.in_area` when the item is top-level (no parent, or parent closed) — for a non-closed top-level item with no match, create and use area `area_other` ("Other"). Closed items with no match get no area. |
+| `context_ids`                            | `links.about` to the migrated notes that exist.                                                                                                                                                                                                                                                                                |
+| Context                                  | Node with the same `id`, type `note`, status `active`; `body` = `body + "\n\nSource: " + evidence`.                                                                                                                                                                                                                            |
+| Captures, changes, Pi tables, deliveries | Not migrated.                                                                                                                                                                                                                                                                                                                  |
 
 Fail with a clear message if the format or version is unexpected, an item has an unknown status or priority, or two records share an ID. `entries` is `[]`.
 

@@ -2,10 +2,7 @@
 export const scenarios = [
   {
     name: "core: a note is saved and found again",
-    messages: [
-      "note that the wifi password is on the fridge",
-      "where's the wifi password?",
-    ],
+    messages: ["note that the wifi password is on the fridge", "where's the wifi password?"],
     check({ nodes, replies }) {
       const problems = [];
       const notes = nodes.filter((n) => n.type === "note");

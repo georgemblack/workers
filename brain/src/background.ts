@@ -47,18 +47,13 @@ export class BackgroundWork extends LifecycleCapability {
       this.store.health("background");
       const backlog = this.store.diagnostics().index_backlog;
       // Re-read after awaited work so a concurrent capture cannot lose its wake.
-      if (
-        pending ||
-        (this.indexEnabled && backlog) ||
-        this.store.deliveries().length
-      ) {
+      if (pending || (this.indexEnabled && backlog) || this.store.deliveries().length) {
         return { rescheduleAt: Date.now() + 5000 };
       }
     } catch (error) {
       this.store.health("background", error);
       return {
-        rescheduleAt:
-          Date.now() + (this.store.deliveries().length ? 5000 : 60_000),
+        rescheduleAt: Date.now() + (this.store.deliveries().length ? 5000 : 60_000),
       };
     }
   }

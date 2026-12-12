@@ -6,9 +6,7 @@ import { compare } from "./migrate-lib.mjs";
 
 const [exportPath, statePath] = process.argv.slice(2);
 if (!exportPath || !statePath) {
-  console.error(
-    "Usage: node scripts/compare-migration.mjs <brain-export.json> <state.json>",
-  );
+  console.error("Usage: node scripts/compare-migration.mjs <brain-export.json> <state.json>");
   process.exit(1);
 }
 const data = JSON.parse(await readFile(exportPath, "utf8"));

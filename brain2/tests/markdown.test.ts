@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { renderMarkdown } from "../src/markdown";
 
 it("renders the Markdown used in replies, including lists, code, and tables", () => {

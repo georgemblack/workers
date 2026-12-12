@@ -13,12 +13,7 @@ import { createBrainAI } from "./model";
 import { DashboardOrganizer } from "./organizer";
 import { BackgroundWork } from "./background";
 import { contextForPrompt } from "./context";
-import {
-  buildDashboard,
-  organizerInput,
-  organizerInstructions,
-  topLevel,
-} from "./dashboard";
+import { buildDashboard, organizerInput, organizerInstructions, topLevel } from "./dashboard";
 
 export interface Env {
   BRAIN: DurableObjectNamespace<Brain>;
@@ -49,9 +44,7 @@ const Save = Type.Object({
 });
 
 export class Brain extends DurableObject<Env> {
-  store = new Store(this.ctx.storage.sql, (fn) =>
-    this.ctx.storage.transactionSync(fn),
-  );
+  store = new Store(this.ctx.storage.sql, (fn) => this.ctx.storage.transactionSync(fn));
   ai = createBrainAI(this.env.AI, this.env.AI_GATEWAY);
   registry = createRegistry();
   harness = new PiHarness({
@@ -77,10 +70,7 @@ export class Brain extends DurableObject<Env> {
             // (~1M tokens), so requests grow past the provider's per-minute
             // token limit long before that. Compact near 150K tokens instead.
             compaction: {
-              reserveTokens: Math.max(
-                16_384,
-                this.ai(this.env.MODEL).contextWindow - 150_000,
-              ),
+              reserveTokens: Math.max(16_384, this.ai(this.env.MODEL).contextWindow - 150_000),
             },
             afterFailedRun: "continue",
           },
@@ -92,10 +82,7 @@ export class Brain extends DurableObject<Env> {
   });
   organizer = new DashboardOrganizer(
     this.store,
-    async () =>
-      (await this.harness.pending()).some(
-        (operation) => operation.status !== "parked",
-      ),
+    async () => (await this.harness.pending()).some((operation) => operation.status !== "parked"),
     () => this.refreshDashboard(),
   );
   background = new BackgroundWork(
@@ -104,10 +91,7 @@ export class Brain extends DurableObject<Env> {
     () => this.indexRecords(),
     !!this.env.MEMORY,
   );
-  lifecycle = Lifecycle.install(this)
-    .use(this.harness)
-    .use(this.organizer)
-    .use(this.background);
+  lifecycle = Lifecycle.install(this).use(this.harness).use(this.organizer).use(this.background);
 
   private async reconcileCaptures() {
     let pending = false;
@@ -136,16 +120,10 @@ export class Brain extends DurableObject<Env> {
           pending = true;
         }
       } else {
-        this.store.result(
-          delivery.id,
-          await this.harness.wait(delivery.id),
-          true,
-        );
+        this.store.result(delivery.id, await this.harness.wait(delivery.id), true);
       }
     }
-    return (
-      pending || this.store.deliveries().some((d) => d.state === "pending")
-    );
+    return pending || this.store.deliveries().some((d) => d.state === "pending");
   }
   private async submitCapture(capture: {
     id: string;
@@ -187,9 +165,7 @@ export class Brain extends DurableObject<Env> {
           {
             role: "user",
             timestamp: Date.now(),
-            content: JSON.stringify(
-              organizerInput(items, this.store.areas(), saved?.plan),
-            ),
+            content: JSON.stringify(organizerInput(items, this.store.areas(), saved?.plan)),
           },
         ],
       },
@@ -229,9 +205,7 @@ export class Brain extends DurableObject<Env> {
               topK: 15,
               returnMetadata: "none",
             });
-            semantic = results.matches
-              .map((match) => this.store.get(match.id))
-              .filter(Boolean);
+            semantic = results.matches.map((match) => this.store.get(match.id)).filter(Boolean);
           } catch {
             /* Keyword search remains available if semantic retrieval fails. */
           }
@@ -254,9 +228,7 @@ export class Brain extends DurableObject<Env> {
           parent: item?.parent_id ? this.store.get(item.parent_id) : null,
           context: (item?.context_ids ?? []).map((key) => this.store.get(key)),
           children: this.store.list().filter((item) => item.parent_id === id),
-          related: this.store
-            .list()
-            .filter((item) => item.context_ids.includes(id)),
+          related: this.store.list().filter((item) => item.context_ids.includes(id)),
           changes: this.store.sql
             .exec(
               "SELECT * FROM brain_changes WHERE record_id = ? ORDER BY created_at DESC LIMIT 10",
@@ -276,10 +248,7 @@ export class Brain extends DurableObject<Env> {
         output(
           this.store
             .list()
-            .filter(
-              (item) =>
-                include_closed || !["done", "dropped"].includes(item.status),
-            ),
+            .filter((item) => include_closed || !["done", "dropped"].includes(item.status)),
         ),
     };
     const saveTool = (
@@ -329,8 +298,7 @@ export class Brain extends DurableObject<Env> {
         },
         {
           key: "known_context",
-          render: () =>
-            JSON.stringify(contextForPrompt(this.store.list("context"))),
+          render: () => JSON.stringify(contextForPrompt(this.store.list("context"))),
         },
         { key: "areas", render: () => JSON.stringify(this.store.areas()) },
       ],
@@ -350,9 +318,7 @@ export class Brain extends DurableObject<Env> {
       return;
     }
     const rows = this.store.sql
-      .exec<{ id: string; version: number }>(
-        "SELECT * FROM brain_index_outbox LIMIT 5",
-      )
+      .exec<{ id: string; version: number }>("SELECT * FROM brain_index_outbox LIMIT 5")
       .toArray();
     for (const row of rows) {
       const record = this.store.get(row.id);

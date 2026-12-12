@@ -31,13 +31,6 @@ await writeFile(
     2,
   ),
 );
-spawn(
-  "wrangler",
-  [
-    "dev",
-    "--config",
-    ".cloudflare/wrangler-dev.json",
-    ...process.argv.slice(2),
-  ],
-  { stdio: "inherit" },
-).on("exit", (code) => process.exit(code ?? 0));
+spawn("wrangler", ["dev", "--config", ".cloudflare/wrangler-dev.json", ...process.argv.slice(2)], {
+  stdio: "inherit",
+}).on("exit", (code) => process.exit(code ?? 0));

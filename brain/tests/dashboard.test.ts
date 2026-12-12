@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import {
   buildDashboard,
   defaultAreas,
@@ -36,9 +36,7 @@ it("nests every sub-item under its parent, at any depth", () => {
       item("chocolate", { parent_id: "stocking" }),
       item("wrapped", { parent_id: "christmas", status: "done" }),
     ],
-    saved([
-      { area_id: "personal", title: "Personal", item_ids: ["christmas"] },
-    ]),
+    saved([{ area_id: "personal", title: "Personal", item_ids: ["christmas"] }]),
   );
   expect(view.groups).toHaveLength(1);
   expect(ids(view.groups[0].items)).toEqual([
@@ -51,9 +49,7 @@ it("treats a sub-item of a closed parent as top-level", () => {
     item("project", { status: "done" }),
     item("leftover", { parent_id: "project" }),
   ]);
-  expect(view.groups.map((g) => [g.id, ids(g.items)])).toEqual([
-    ["other", ["leftover"]],
-  ]);
+  expect(view.groups.map((g) => [g.id, ids(g.items)])).toEqual([["other", ["leftover"]]]);
 });
 
 it("puts high-priority and soon-due work first, but not someday or future follow-ups", () => {
@@ -67,12 +63,7 @@ it("puts high-priority and soon-due work first, but not someday or future follow
     item("parent"),
     item("child", { parent_id: "parent", priority: "high" }),
   ]);
-  expect(view.priorities.map((p) => p.id)).toEqual([
-    "builder",
-    "bags",
-    "child",
-    "doula",
-  ]);
+  expect(view.priorities.map((p) => p.id)).toEqual(["builder", "bags", "child", "doula"]);
   expect(view.priorities.every((p) => p.children.length === 0)).toBe(true);
   // Priorities are a digest: the same items still show in their area.
   expect(ids(view.groups[0].items)).toContainEqual(["parent", ["child"]]);
@@ -100,24 +91,17 @@ it("groups top-level items by explicit area, then the saved plan", () => {
 
 it("formats timing for people, preferring an explicit target", () => {
   const today = "2026-10-23";
-  const at = (data: Record<string, unknown>) =>
-    subtitle(item("x", data), today);
+  const at = (data: Record<string, unknown>) => subtitle(item("x", data), today);
   expect(at({})).toBe("");
-  expect(at({ target: "Mid-November", due_date: "2026-11-15" })).toBe(
-    "Mid-November",
-  );
+  expect(at({ target: "Mid-November", due_date: "2026-11-15" })).toBe("Mid-November");
   expect(at({ due_date: "2026-11-30" })).toBe("By Nov 30");
   expect(at({ due_date: "2026-10-27" })).toBe("By Tue, Oct 27");
   expect(at({ due_date: "2026-10-24" })).toBe("Tomorrow");
   expect(at({ due_date: "2026-10-23" })).toBe("Today");
   expect(at({ due_date: "2026-10-20" })).toBe("Overdue since Oct 20");
   expect(at({ due_date: "2027-01-15" })).toBe("By Jan 15, 2027");
-  expect(at({ status: "waiting", due_date: "2026-11-02" })).toBe(
-    "Follow up Nov 2",
-  );
-  expect(at({ status: "waiting", due_date: "2026-10-22" })).toBe(
-    "Follow up now",
-  );
+  expect(at({ status: "waiting", due_date: "2026-11-02" })).toBe("Follow up Nov 2");
+  expect(at({ status: "waiting", due_date: "2026-10-22" })).toBe("Follow up now");
 });
 
 it("uses the user's local calendar date", () => {
@@ -135,16 +119,11 @@ it("rejects invented or duplicate plan references and ignores stray sub-items", 
   expect(() => validatePlan({ groups: [group] }, [])).toThrow();
   expect(() => validatePlan({ groups: [group, group] }, items)).toThrow();
   expect(() =>
-    validatePlan(
-      { groups: [{ ...group, item_ids: ["doula", "doula"] }] },
-      items,
-    ),
+    validatePlan({ groups: [{ ...group, item_ids: ["doula", "doula"] }] }, items),
   ).toThrow();
   expect(
-    validatePlan(
-      { groups: [{ ...group, item_ids: ["doula", "child"] }] },
-      items,
-    ).groups[0].item_ids,
+    validatePlan({ groups: [{ ...group, item_ids: ["doula", "child"] }] }, items).groups[0]
+      .item_ids,
   ).toEqual(["doula"]);
 });
 

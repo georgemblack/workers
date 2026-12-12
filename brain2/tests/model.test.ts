@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { createBrainAI } from "../src/model";
 
 it("uses Responses, low reasoning and the named gateway with Unified Billing", async () => {
@@ -17,9 +17,7 @@ it("uses Responses, low reasoning and the named gateway with Unified Billing", a
                   type: "message",
                   id: "msg_test",
                   role: "assistant",
-                  content: [
-                    { type: "output_text", text: "OK", annotations: [] },
-                  ],
+                  content: [{ type: "output_text", text: "OK", annotations: [] }],
                 },
               ],
               usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },

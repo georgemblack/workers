@@ -2,8 +2,7 @@ import type { Store } from "../../store";
 import type { NodeRecord, PeopleView, PersonRow } from "../../shared/contracts";
 import { stringListProp, stringProp } from "../props";
 
-const byTitle = (a: NodeRecord, b: NodeRecord) =>
-  a.title.localeCompare(b.title);
+const byTitle = (a: NodeRecord, b: NodeRecord) => a.title.localeCompare(b.title);
 
 export function activePeople(store: Store) {
   return store.listNodes({ type: "person", status: ["active"] });
@@ -21,8 +20,7 @@ export function personRow(node: NodeRecord): PersonRow {
   };
 }
 
-const isLeap = (year: number) =>
-  (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+const isLeap = (year: number) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 
 /**
  * The next time a birthday ("MM-DD" or "YYYY-MM-DD") comes round on or after
@@ -31,14 +29,11 @@ const isLeap = (year: number) =>
 export function nextBirthday(birthday: string, today: string) {
   const monthDay = birthday.slice(-5);
   const on = (year: number) =>
-    monthDay === "02-29" && !isLeap(year)
-      ? `${year}-02-28`
-      : `${year}-${monthDay}`;
+    monthDay === "02-29" && !isLeap(year) ? `${year}-02-28` : `${year}-${monthDay}`;
   const year = Number(today.slice(0, 4));
   return on(year) >= today ? on(year) : on(year + 1);
 }
-const daysBetween = (from: string, to: string) =>
-  Temporal.PlainDate.from(from).until(to).days;
+const daysBetween = (from: string, to: string) => Temporal.PlainDate.from(from).until(to).days;
 const kind = (node: NodeRecord) => stringProp(node, "kind");
 const newest = (list: Array<{ since: string }>) =>
   list.reduce((max, f) => (f.since > max ? f.since : max), "");
@@ -104,17 +99,15 @@ export function view(store: Store, today: string): PeopleView {
     .filter((b) => b.in_days <= 30)
     .sort((a, b) => a.in_days - b.in_days || a.name.localeCompare(b.name));
 
-  const recent = store
-    .entriesFor([...nodes.keys()], { limit: 10 })
-    .timeline.map((entry) => ({
-      id: entry.id,
-      text: entry.text,
-      occurred_on: entry.occurred_on ?? "",
-      people: entry.node_ids
-        .map((id) => nodes.get(id))
-        .filter((n) => n !== undefined)
-        .map((n) => ({ id: n.id, name: n.title })),
-    }));
+  const recent = store.entriesFor([...nodes.keys()], { limit: 10 }).timeline.map((entry) => ({
+    id: entry.id,
+    text: entry.text,
+    occurred_on: entry.occurred_on ?? "",
+    people: entry.node_ids
+      .map((id) => nodes.get(id))
+      .filter((n) => n !== undefined)
+      .map((n) => ({ id: n.id, name: n.title })),
+  }));
 
   // Circles hold households and people; anyone in no circle, directly or
   // through their household, goes under "Everyone else".
@@ -140,9 +133,7 @@ export function view(store: Store, today: string): PeopleView {
         membersOf(circle.id, "group").filter((g) => kind(g) === "household"),
       );
       const shown = new Set(homes.flatMap((h) => h.people.map((p) => p.id)));
-      const direct = membersOf(circle.id, "person").filter(
-        (p) => !shown.has(p.id),
-      );
+      const direct = membersOf(circle.id, "person").filter((p) => !shown.has(p.id));
       for (const p of direct) {
         placed.add(p.id);
       }
@@ -155,9 +146,7 @@ export function view(store: Store, today: string): PeopleView {
     })
     .filter((c) => c.households.length || c.people.length);
   const looseHomes = households(
-    groups
-      .filter((g) => kind(g) === "household" && !placed.has(g.id))
-      .sort(byTitle),
+    groups.filter((g) => kind(g) === "household" && !placed.has(g.id)).sort(byTitle),
   );
   const loosePeople = people.filter((p) => !placed.has(p.id)).sort(byTitle);
   if (looseHomes.length || loosePeople.length) {

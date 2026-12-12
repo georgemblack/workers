@@ -1,13 +1,7 @@
 import type { Row as RowData, TasksView as View } from "../../shared/contracts";
 import { Row } from "./Row";
 
-export function TasksView({
-  view,
-  onPick,
-}: {
-  view: View;
-  onPick: (row: RowData) => void;
-}) {
+export function TasksView({ view, onPick }: { view: View; onPick: (row: RowData) => void }) {
   if (!view.priorities.length && !view.areas.length) {
     return <p class="empty">Nothing on your list.</p>;
   }

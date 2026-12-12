@@ -25,6 +25,7 @@ links: {
 ```
 
 `validate`:
+
 - `parent` must not create a cycle (walk up; also reject self).
 - `due_label`, if set, must not match `/\b(today|tonight|tomorrow|yesterday|this|next|weekend|now|soon)\b/i`. Error: "due_label must stay true as time passes; put relative timing in due_date instead".
 - A non-closed task with no parent, or whose parent is closed, must have `in_area`. Error: "Top-level tasks need an area (links.in_area)".

@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, expect, it } from "vitest";
+import { beforeAll, afterAll, expect, it } from "vite-plus/test";
 import { createRuntime, completion, reply } from "../scripts/runtime.mjs";
 
 // Scripted model that makes one tool call per round, using IDs from the

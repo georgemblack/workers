@@ -20,14 +20,11 @@ export function ImportPage() {
     }
     setBusy(true);
     try {
-      const response = await fetch(
-        `/api/admin/import?dry_run=${dryRun ? 1 : 0}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: text,
-        },
-      );
+      const response = await fetch(`/api/admin/import?dry_run=${dryRun ? 1 : 0}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: text,
+      });
       // The import endpoint answers with a Result, and so does this fallback.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       const result = (await response.json().catch(() => ({
@@ -73,11 +70,7 @@ export function ImportPage() {
         onChange={(e) => void choose(e.currentTarget.files?.[0])}
       />
       <div class="actions">
-        <button
-          type="button"
-          disabled={!text || busy}
-          onClick={() => void run(true)}
-        >
+        <button type="button" disabled={!text || busy} onClick={() => void run(true)}>
           Check
         </button>
         <button

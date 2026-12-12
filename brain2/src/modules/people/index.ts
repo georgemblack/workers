@@ -17,10 +17,7 @@ export const people: Module = {
     const lastSeen = (id: string, updated: string) => {
       const latest = store.entriesFor([id], { limit: 1 });
       return (
-        [
-          updated,
-          ...[...latest.facts, ...latest.timeline].map((e) => e.created_at),
-        ]
+        [updated, ...[...latest.facts, ...latest.timeline].map((e) => e.created_at)]
           .sort()
           .at(-1) ?? updated
       );
@@ -38,9 +35,7 @@ export const people: Module = {
         const circles = new Set(
           [
             ...memberOf,
-            ...(household?.links.member_of ?? []).map((id) =>
-              groupById.get(id),
-            ),
+            ...(household?.links.member_of ?? []).map((id) => groupById.get(id)),
           ].flatMap((g) => (g?.props.kind === "circle" ? [g.title] : [])),
         );
         return {
@@ -57,16 +52,12 @@ export const people: Module = {
         title: g.title,
         kind: g.props.kind,
       })),
-      followups: store
-        .listNodes({ type: "followup", status: ["open"] })
-        .map((f) => ({
-          id: f.id,
-          title: f.title,
-          about: (f.links.about ?? []).map(
-            (id) => store.getNode(id)?.title ?? id,
-          ),
-          since: f.props.since,
-        })),
+      followups: store.listNodes({ type: "followup", status: ["open"] }).map((f) => ({
+        id: f.id,
+        title: f.title,
+        about: (f.links.about ?? []).map((id) => store.getNode(id)?.title ?? id),
+        since: f.props.since,
+      })),
       truncated: roster.length > limit,
     };
   },

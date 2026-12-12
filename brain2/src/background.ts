@@ -41,8 +41,7 @@ export class BackgroundWork extends LifecycleCapability {
     } catch (error) {
       this.store.health("background", error);
       return {
-        rescheduleAt:
-          Date.now() + (this.store.deliveries().length ? 5000 : 60_000),
+        rescheduleAt: Date.now() + (this.store.deliveries().length ? 5000 : 60_000),
       };
     }
   }

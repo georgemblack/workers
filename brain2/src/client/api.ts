@@ -10,14 +10,8 @@ export async function api<T>(path: string, body?: unknown): Promise<T | null> {
   }
   const data: unknown = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error =
-      typeof data === "object" && data !== null && "error" in data
-        ? data.error
-        : null;
-    throw new Error(
-      (typeof error === "string" && error) ||
-        `Request failed (${response.status})`,
-    );
+    const error = typeof data === "object" && data !== null && "error" in data ? data.error : null;
+    throw new Error((typeof error === "string" && error) || `Request failed (${response.status})`);
   }
   // The API is this same Worker, so a successful response has the shape the caller expects.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion

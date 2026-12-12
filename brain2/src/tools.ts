@@ -40,10 +40,7 @@ function tool<Parameters extends z.ZodObject>(
   name: string,
   description: string,
   parameters: Parameters,
-  run: (
-    args: z.input<Parameters>,
-    mutationId: string,
-  ) => Promise<object> | object,
+  run: (args: z.input<Parameters>, mutationId: string) => Promise<object> | object,
   write: boolean,
 ): ToolRegistration {
   const registration: ToolRegistration = {
@@ -63,22 +60,14 @@ function tool<Parameters extends z.ZodObject>(
       }
     },
   };
-  return write
-    ? { ...registration, executionMode: "sequential" }
-    : registration;
+  return write ? { ...registration, executionMode: "sequential" } : registration;
 }
 
-const id = z
-  .string()
-  .describe("A record ID from an index, search, get or list");
+const id = z.string().describe("A record ID from an index, search, get or list");
 const ids = z.array(z.string()).describe("Record IDs");
 const date = z.iso.date().describe("YYYY-MM-DD");
 
-export function linked(
-  store: Store,
-  rel: string,
-  nodeId: string,
-): LinkedNode | null {
+export function linked(store: Store, rel: string, nodeId: string): LinkedNode | null {
   const node = store.getNode(nodeId);
   return node
     ? {
@@ -134,10 +123,7 @@ function sharedTools(ctx: ToolContext): Array<ToolRegistration> {
       "Keyword search across records, timeline entries and past messages. Matches any of the words; try several wordings and likely misspellings. Returns up to 20 of each kind.",
       z.object({
         query: z.string().max(2000),
-        types: z
-          .array(typeName)
-          .optional()
-          .describe("Only return records of these types"),
+        types: z.array(typeName).optional().describe("Only return records of these types"),
       }),
       (a) => store.search(a.query, { types: a.types }),
       false,
@@ -168,9 +154,7 @@ function sharedTools(ctx: ToolContext): Array<ToolRegistration> {
         const closed = type.closed ?? [];
         return store.listNodes({
           type: a.type,
-          status:
-            a.status ??
-            type.statuses.filter((status) => !closed.includes(status)),
+          status: a.status ?? type.statuses.filter((status) => !closed.includes(status)),
           linkedTo: a.linked_to,
         });
       },
@@ -253,10 +237,7 @@ function linkTargets(links: unknown) {
   }
   const targets: LinkTargets = {};
   for (const [rel, ids] of Object.entries(links)) {
-    if (
-      !Array.isArray(ids) ||
-      !ids.every((value) => typeof value === "string")
-    ) {
+    if (!Array.isArray(ids) || !ids.every((value) => typeof value === "string")) {
       throw new Error(`links.${rel} must be a list of IDs`);
     }
     targets[rel] = ids;
@@ -313,35 +294,33 @@ function typeTools(ctx: ToolContext, name: string, type: NodeType) {
     id?: string;
     version?: number;
   };
-  const run =
-    (intent: "create" | "update") =>
-    async (a: ToolArgs, mutationId: string) => {
-      const { id, version, title, body, status, links, ...props } = a;
-      // Only fields the model passed go in the patch; the rest keep their values.
-      const patch: NodePatch = {};
-      if (title !== undefined) {
-        patch.title = title;
-      }
-      if (body !== undefined) {
-        patch.body = body;
-      }
-      if (status !== undefined) {
-        patch.status = status;
-      }
-      patch.props = props;
-      const record: NodeRecord = store.saveNode({
-        intent,
-        id,
-        type: name,
-        patch,
-        links: links === undefined ? undefined : linkTargets(links),
-        expectedVersion: intent === "create" ? 0 : (version ?? 0),
-        sourceId: await ctx.currentSource(),
-        mutationId,
-      });
-      await ctx.afterWrite();
-      return record;
-    };
+  const run = (intent: "create" | "update") => async (a: ToolArgs, mutationId: string) => {
+    const { id, version, title, body, status, links, ...props } = a;
+    // Only fields the model passed go in the patch; the rest keep their values.
+    const patch: NodePatch = {};
+    if (title !== undefined) {
+      patch.title = title;
+    }
+    if (body !== undefined) {
+      patch.body = body;
+    }
+    if (status !== undefined) {
+      patch.status = status;
+    }
+    patch.props = props;
+    const record: NodeRecord = store.saveNode({
+      intent,
+      id,
+      type: name,
+      patch,
+      links: links === undefined ? undefined : linkTargets(links),
+      expectedVersion: intent === "create" ? 0 : (version ?? 0),
+      sourceId: await ctx.currentSource(),
+      mutationId,
+    });
+    await ctx.afterWrite();
+    return record;
+  };
   const help = [type.describe, ...linkHelp(type)].join("\n");
   const tools: Array<ToolRegistration> = [];
   if (name !== "profile") {
@@ -371,8 +350,6 @@ function typeTools(ctx: ToolContext, name: string, type: NodeType) {
 export function toolsFor(ctx: ToolContext): Array<ToolRegistration> {
   return [
     ...sharedTools(ctx),
-    ...ctx.registry.names.flatMap((name) =>
-      typeTools(ctx, name, requireType(ctx.registry, name)),
-    ),
+    ...ctx.registry.names.flatMap((name) => typeTools(ctx, name, requireType(ctx.registry, name))),
   ];
 }

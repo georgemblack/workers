@@ -67,8 +67,7 @@ export async function createRuntime(respond) {
     ...options,
     unsafeInspectDurableObjects: true,
   });
-  const request = (path, init) =>
-    runtime.dispatchFetch("http://localhost" + path, init);
+  const request = (path, init) => runtime.dispatchFetch("http://localhost" + path, init);
   const json = async (path) => {
     const response = await request(path);
     if (!response.ok) {
@@ -83,9 +82,7 @@ export async function createRuntime(respond) {
       body: JSON.stringify({ id, text, source: "api" }),
     });
     if (response.status !== 202) {
-      throw new Error(
-        "Capture rejected: " + response.status + " " + (await response.text()),
-      );
+      throw new Error("Capture rejected: " + response.status + " " + (await response.text()));
     }
     return response.json();
   }
@@ -95,10 +92,7 @@ export async function createRuntime(respond) {
     while (Date.now() - start < timeout) {
       const state = await json("/api/state");
       const message = state.messages.find((m) => m.id === id);
-      if (
-        message &&
-        ["done", "unanswered", "parked"].includes(message.status)
-      ) {
+      if (message && ["done", "unanswered", "parked"].includes(message.status)) {
         if (message.status !== "done") {
           throw new Error("Operation failed: " + JSON.stringify(message));
         }
@@ -137,10 +131,7 @@ export function completion(output) {
   });
   return new Response(
     events
-      .map(
-        (event) =>
-          "event: " + event.type + "\ndata: " + JSON.stringify(event) + "\n\n",
-      )
+      .map((event) => "event: " + event.type + "\ndata: " + JSON.stringify(event) + "\n\n")
       .join(""),
     { headers: { "Content-Type": "text/event-stream" } },
   );

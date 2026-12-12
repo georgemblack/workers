@@ -1,20 +1,12 @@
 import { contextInput, ftsQuery, itemInput, parseOwnJson } from "./domain";
-import type {
-  ContextInput,
-  ContextRecord,
-  Item,
-  ItemInput,
-  StoredRecord,
-} from "./domain";
+import type { ContextInput, ContextRecord, Item, ItemInput, StoredRecord } from "./domain";
 import { defaultAreas, validatePlan } from "./dashboard";
 import type { Area, DashboardPlan } from "./dashboard";
 import { z } from "zod";
 
 type Cursor<T> = Iterable<T> & { toArray(): Array<T> };
 export interface SQL {
-  exec<
-    T extends Record<string, SqlStorageValue> = Record<string, SqlStorageValue>,
-  >(
+  exec<T extends Record<string, SqlStorageValue> = Record<string, SqlStorageValue>>(
     query: string,
     ...bindings: Array<string | number | null>
   ): Cursor<T>;
@@ -45,11 +37,7 @@ export class Store {
       "INSERT OR IGNORE INTO brain_deliveries (id) SELECT id FROM brain_captures WHERE source != 'manual' AND id NOT IN (SELECT id FROM brain_archived_captures)",
     );
     for (const area of defaultAreas) {
-      this.sql.exec(
-        "INSERT OR IGNORE INTO brain_areas VALUES (?, ?)",
-        area.id,
-        area.title,
-      );
+      this.sql.exec("INSERT OR IGNORE INTO brain_areas VALUES (?, ?)", area.id, area.title);
     }
   }
   accepted(id: string) {
@@ -80,9 +68,8 @@ export class Store {
   }
   completed(id: string) {
     return (
-      this.sql
-        .exec("SELECT id FROM brain_deliveries WHERE id=? AND state='done'", id)
-        .toArray().length > 0
+      this.sql.exec("SELECT id FROM brain_deliveries WHERE id=? AND state='done'", id).toArray()
+        .length > 0
     );
   }
   health(component: string, error?: unknown) {
@@ -130,9 +117,7 @@ export class Store {
     const tables: Record<string, Array<unknown>> = {};
     const existing = new Set(
       this.sql
-        .exec<{ name: string }>(
-          "SELECT name FROM sqlite_master WHERE type='table'",
-        )
+        .exec<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table'")
         .toArray()
         .map((row) => row.name),
     );
@@ -156,9 +141,7 @@ export class Store {
       "pi_tasks",
     ]) {
       if (existing.has(name)) {
-        tables[name] = this.sql
-          .exec(`SELECT * FROM ${name} ORDER BY rowid`)
-          .toArray();
+        tables[name] = this.sql.exec(`SELECT * FROM ${name} ORDER BY rowid`).toArray();
       }
     }
     return {
@@ -170,9 +153,7 @@ export class Store {
   }
   diagnostics() {
     const count = (table: string, where = "") =>
-      this.sql
-        .exec<{ n: number }>(`SELECT count(*) AS n FROM ${table} ${where}`)
-        .toArray()[0].n;
+      this.sql.exec<{ n: number }>(`SELECT count(*) AS n FROM ${table} ${where}`).toArray()[0].n;
     const { revision, saved } = this.dashboardState();
     return {
       dashboard: {
@@ -193,9 +174,7 @@ export class Store {
     };
   }
   areas(): Array<Area> {
-    return this.sql
-      .exec<Area>("SELECT * FROM brain_areas ORDER BY rowid")
-      .toArray();
+    return this.sql.exec<Area>("SELECT * FROM brain_areas ORDER BY rowid").toArray();
   }
   dashboardState() {
     const row = this.sql
@@ -246,18 +225,14 @@ export class Store {
     this.transaction(() => {
       if (
         !this.sql
-          .exec(
-            "SELECT command FROM brain_maintenance WHERE command = 'clear_conversation'",
-          )
+          .exec("SELECT command FROM brain_maintenance WHERE command = 'clear_conversation'")
           .toArray().length
       ) {
         return;
       }
       const tables = new Set(
         this.sql
-          .exec<{ name: string }>(
-            "SELECT name FROM sqlite_master WHERE type = 'table'",
-          )
+          .exec<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'")
           .toArray()
           .map((row) => row.name),
       );
@@ -265,25 +240,19 @@ export class Store {
       // and let Pi finish; an idle object restart can then apply it.
       if (
         tables.has("pi_tasks") &&
-        this.sql
-          .exec("SELECT id FROM pi_tasks WHERE status != 'terminal' LIMIT 1")
-          .toArray().length
+        this.sql.exec("SELECT id FROM pi_tasks WHERE status != 'terminal' LIMIT 1").toArray().length
       ) {
         return;
       }
       if (
         tables.has("pi_submissions") &&
         this.sql
-          .exec(
-            "SELECT id FROM pi_submissions WHERE status IN ('queued', 'placed') LIMIT 1",
-          )
+          .exec("SELECT id FROM pi_submissions WHERE status IN ('queued', 'placed') LIMIT 1")
           .toArray().length
       ) {
         return;
       }
-      this.sql.exec(
-        "INSERT OR IGNORE INTO brain_archived_captures SELECT id FROM brain_captures",
-      );
+      this.sql.exec("INSERT OR IGNORE INTO brain_archived_captures SELECT id FROM brain_captures");
       this.sql.exec("DELETE FROM brain_deliveries");
       // Keep Pi's schema version and monotonic ID/commit allocators, but remove
       // conversation content, tool outputs, run state, and old operation receipts.
@@ -300,16 +269,12 @@ export class Store {
           this.sql.exec(`DELETE FROM ${table}`);
         }
       }
-      this.sql.exec(
-        "DELETE FROM brain_maintenance WHERE command = 'clear_conversation'",
-      );
+      this.sql.exec("DELETE FROM brain_maintenance WHERE command = 'clear_conversation'");
     });
   }
   isArchived(id: string) {
     return (
-      this.sql
-        .exec("SELECT id FROM brain_archived_captures WHERE id = ?", id)
-        .toArray().length > 0
+      this.sql.exec("SELECT id FROM brain_archived_captures WHERE id = ?", id).toArray().length > 0
     );
   }
   get(id: string): StoredRecord | null {
@@ -375,18 +340,14 @@ export class Store {
         .toArray()[0];
       if (priorChange) {
         const committed = parseOwnJson<StoredRecord>(priorChange.after_data);
-        if (
-          committed.id !== args.id ||
-          committed.source_id !== args.source_id
-        ) {
+        if (committed.id !== args.id || committed.source_id !== args.source_id) {
           throw new Error("Mutation ID already belongs to another change");
         }
         return committed;
       }
       if (
-        !this.sql
-          .exec("SELECT id FROM brain_captures WHERE id = ?", args.source_id)
-          .toArray().length
+        !this.sql.exec("SELECT id FROM brain_captures WHERE id = ?", args.source_id).toArray()
+          .length
       ) {
         throw new Error("Unknown source message");
       }
@@ -405,13 +366,7 @@ export class Store {
       }
       const schema = args.kind === "item" ? itemInput : contextInput;
       const patch = z.record(z.string(), z.unknown()).parse(args.data);
-      const metadata = new Set([
-        "id",
-        "kind",
-        "version",
-        "updated_at",
-        "source_id",
-      ]);
+      const metadata = new Set(["id", "kind", "version", "updated_at", "source_id"]);
       for (const key of Object.keys(patch)) {
         if (metadata.has(key)) {
           delete patch[key];
@@ -423,10 +378,7 @@ export class Store {
       const data = schema.parse({ ...previous, ...patch });
       if (args.kind === "item") {
         const item = itemInput.parse(data);
-        if (
-          item.area_id &&
-          !this.areas().some((area) => area.id === item.area_id)
-        ) {
+        if (item.area_id && !this.areas().some((area) => area.id === item.area_id)) {
           throw new Error("Unknown area");
         }
         let ancestor = item.parent_id;
@@ -537,10 +489,7 @@ export class Store {
   capture(id: string, text: string, source: string) {
     return this.transaction(() => {
       const previous = this.sql
-        .exec<{ text: string; source: string }>(
-          "SELECT * FROM brain_captures WHERE id = ?",
-          id,
-        )
+        .exec<{ text: string; source: string }>("SELECT * FROM brain_captures WHERE id = ?", id)
         .toArray()[0];
       if (previous && (previous.text !== text || previous.source !== source)) {
         throw new Error("Capture ID already used for a different message");
@@ -553,11 +502,7 @@ export class Store {
           source,
           new Date().toISOString(),
         );
-        this.sql.exec(
-          "INSERT INTO brain_fts VALUES (?, 'message', ?)",
-          id,
-          text,
-        );
+        this.sql.exec("INSERT INTO brain_fts VALUES (?, 'message', ?)", id, text);
         if (source !== "manual") {
           this.sql.exec("INSERT INTO brain_deliveries (id) VALUES (?)", id);
         }

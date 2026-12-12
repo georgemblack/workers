@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { contextForPrompt } from "../src/context";
 it("bounds prompt context while preferring core facts and retaining retrieval references", () => {
   const records = Array.from({ length: 50 }, (_, i) => ({

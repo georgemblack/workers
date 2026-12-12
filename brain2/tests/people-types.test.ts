@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "vite-plus/test";
 import { openStore, writer } from "./helpers/sqlite";
 import type { Store } from "../src/store";
 
@@ -19,16 +19,12 @@ it("enforces relation rules between people", () => {
     ["spouse_of", "John"],
     ["child_of", "Jude"],
   ]);
-  expect(() =>
-    w.update(jane.id, {}, { spouse_of: [john.id, jude.id] }),
-  ).toThrow(/at most one/);
-  expect(() => w.update(jonah.id, {}, { sibling_of: [jonah.id] })).toThrow(
-    /itself/,
-  );
+  expect(() => w.update(jane.id, {}, { spouse_of: [john.id, jude.id] })).toThrow(/at most one/);
+  expect(() => w.update(jonah.id, {}, { sibling_of: [jonah.id] })).toThrow(/itself/);
   const millers = w.create("group", "The Millers", { kind: "household" });
-  expect(() =>
-    w.create("person", "Rex", {}, { spouse_of: [millers.id] }),
-  ).toThrow(/must point to person/);
+  expect(() => w.create("person", "Rex", {}, { spouse_of: [millers.id] })).toThrow(
+    /must point to person/,
+  );
 });
 
 it("lets households join circles and keeps circles at the top", () => {
@@ -42,35 +38,19 @@ it("lets households join circles and keeps circles at the top", () => {
   );
   expect(millers.links.member_of).toEqual([neighbors.id]);
   expect(() =>
-    w.create(
-      "group",
-      "Book club",
-      { kind: "circle" },
-      { member_of: [work.id] },
-    ),
+    w.create("group", "Book club", { kind: "circle" }, { member_of: [work.id] }),
   ).toThrow("A circle cannot be a member of another group");
   expect(() =>
-    w.create(
-      "group",
-      "The Okafors",
-      { kind: "household" },
-      { member_of: [millers.id] },
-    ),
+    w.create("group", "The Okafors", { kind: "household" }, { member_of: [millers.id] }),
   ).toThrow("A household can only be a member of circles");
   expect(() => w.create("group", "Somebody")).toThrow(/kind/);
 });
 
 it("accepts birthdays with or without a year", () => {
-  expect(w.create("person", "Jude", { birthday: "03-14" }).props.birthday).toBe(
-    "03-14",
-  );
-  expect(
-    w.create("person", "Jonah", { birthday: "2021-02-29" }).props.birthday,
-  ).toBe("2021-02-29");
+  expect(w.create("person", "Jude", { birthday: "03-14" }).props.birthday).toBe("03-14");
+  expect(w.create("person", "Jonah", { birthday: "2021-02-29" }).props.birthday).toBe("2021-02-29");
   for (const bad of ["13-01", "02-32", "March 14", "3-14"]) {
-    expect(() => w.create("person", "Jane", { birthday: bad })).toThrow(
-      /birthday/,
-    );
+    expect(() => w.create("person", "Jane", { birthday: bad })).toThrow(/birthday/);
   }
 });
 

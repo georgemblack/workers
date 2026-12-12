@@ -1,13 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { StateResponse } from "../../shared/contracts";
 import { api, errorMessage, saved } from "../api";
-import {
-  addRef,
-  outgoingRefs,
-  pendingMessage,
-  pollInterval,
-  removeRef,
-} from "../logic";
+import { addRef, outgoingRefs, pendingMessage, pollInterval, removeRef } from "../logic";
 import type { Pending, Ref } from "../logic";
 import { Chat } from "./Chat";
 import { Dashboard } from "./Dashboard";
@@ -34,9 +28,7 @@ const readPending = (): Pending | null => {
 export function App() {
   const [state, setState] = useState<StateResponse | null>(null);
   const [error, setError] = useState("");
-  const [pane, setPane] = useState(
-    saved.get("brain2-pane") === "chat" ? "chat" : "board",
-  );
+  const [pane, setPane] = useState(saved.get("brain2-pane") === "chat" ? "chat" : "board");
   const [tab, setTab] = useState(saved.get("brain2-tab") ?? "tasks");
   const [detail, setDetail] = useState<Ref | null>(null);
   // Whether the open person is sent along with messages (the chip's ×).
@@ -73,10 +65,7 @@ export function App() {
         setError(errorMessage(error_));
       }
     }
-    timer.current = window.setTimeout(
-      () => void poll(),
-      pollInterval(current.current),
-    );
+    timer.current = window.setTimeout(() => void poll(), pollInterval(current.current));
   };
   // Start polling once, on mount. poll only uses refs and state setters, so it
   // never needs to restart.
@@ -116,16 +105,11 @@ export function App() {
     }
   };
   const openRef = detail && detailRef ? detail : null;
-  const chips = openRef
-    ? [openRef, ...refs.filter((r) => r.id !== openRef.id)]
-    : refs;
+  const chips = openRef ? [openRef, ...refs.filter((r) => r.id !== openRef.id)] : refs;
 
   const send = async (text: string) => {
-    const message = pendingMessage(
-      readPending(),
-      text,
-      outgoingRefs(refs, openRef),
-      () => crypto.randomUUID(),
+    const message = pendingMessage(readPending(), text, outgoingRefs(refs, openRef), () =>
+      crypto.randomUUID(),
     );
     // Saved first, so a retry after a lost response reuses the same ID.
     saved.set("brain2-pending", JSON.stringify(message));
@@ -137,9 +121,7 @@ export function App() {
       void poll();
       return true;
     } catch (error_) {
-      setError(
-        `${errorMessage(error_)} Your draft is saved; send again to retry.`,
-      );
+      setError(`${errorMessage(error_)} Your draft is saved; send again to retry.`);
       return false;
     }
   };
@@ -160,9 +142,7 @@ export function App() {
       draft={readPending()?.text ?? ""}
       focusKey={focusKey}
       onRemoveChip={(id) =>
-        openRef?.id === id
-          ? setDetailRef(false)
-          : setRefs((list) => removeRef(list, id))
+        openRef?.id === id ? setDetailRef(false) : setRefs((list) => removeRef(list, id))
       }
       onSend={send}
       onRetry={() => void retry()}

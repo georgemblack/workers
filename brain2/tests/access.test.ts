@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { requireAccess } from "../src/access";
 it("fails closed when no Access application is configured", async () => {
   const result = await requireAccess({}, "");
@@ -31,10 +31,7 @@ it("recognizes browser identities and service identities", async () => {
     ),
   ).toEqual({ service: false });
   expect(
-    await requireAccess(
-      { access: { aud: "brain", getIdentity: async () => undefined } },
-      "brain",
-    ),
+    await requireAccess({ access: { aud: "brain", getIdentity: async () => undefined } }, "brain"),
   ).toEqual({ service: true });
 });
 it("fails closed if identity lookup fails", async () => {
@@ -75,33 +72,20 @@ it("rejects deployed requests without Access or with the wrong audience", async 
     }))!.status,
   ).toBe(403);
   // LOCAL_DEV never applies to a deployed hostname.
+  expect((await guard(request, { ...env, LOCAL_DEV: "true" }, {}))!.status).toBe(403);
   expect(
-    (await guard(request, { ...env, LOCAL_DEV: "true" }, {}))!.status,
-  ).toBe(403);
-  expect(
-    await guard(
-      new Request("http://localhost/"),
-      { ...env, LOCAL_DEV: "true" },
-      {},
-    ),
+    await guard(new Request("http://localhost/"), { ...env, LOCAL_DEV: "true" }, {}),
   ).toBeNull();
 });
 it("limits service tokens to sending messages", async () => {
   expect(await guard(post("/api/messages"), env, as())).toBeNull();
   expect((await guard(post("/api/retry"), env, as()))!.status).toBe(403);
   expect((await guard(post("/api/admin/import"), env, as()))!.status).toBe(403);
+  expect((await guard(new Request("https://brain2.example/api/state"), env, as()))!.status).toBe(
+    403,
+  );
   expect(
-    (await guard(new Request("https://brain2.example/api/state"), env, as()))!
-      .status,
-  ).toBe(403);
-  expect(
-    await guard(
-      new Request("https://brain2.example/api/state"),
-      env,
-      as("owner@example.test"),
-    ),
+    await guard(new Request("https://brain2.example/api/state"), env, as("owner@example.test")),
   ).toBeNull();
-  expect(
-    await guard(post("/api/retry"), env, as("owner@example.test")),
-  ).toBeNull();
+  expect(await guard(post("/api/retry"), env, as("owner@example.test"))).toBeNull();
 });

@@ -8,17 +8,10 @@ import { captureInput } from "./domain";
 export { Brain };
 
 export default {
-  async fetch(
-    request: Request,
-    env: Env,
-    ctx: ExecutionContext,
-  ): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     let service = false;
-    if (!(
-      env.LOCAL_DEV === "true" &&
-      ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-    )) {
+    if (!(env.LOCAL_DEV === "true" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))) {
       const authorization = await requireAccess(ctx, env.ACCESS_AUD);
       if (!("service" in authorization)) {
         return authorization;
@@ -31,29 +24,18 @@ export default {
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "same-origin",
     };
-    if (
-      service &&
-      !(request.method === "POST" && url.pathname === "/api/messages")
-    ) {
+    if (service && !(request.method === "POST" && url.pathname === "/api/messages")) {
       return Response.json(
         { error: "Service tokens may only capture messages" },
         { status: 403, headers },
       );
     }
     if (!["GET", "HEAD"].includes(request.method)) {
-      if (
-        request.headers.get("Origin") &&
-        request.headers.get("Origin") !== url.origin
-      ) {
+      if (request.headers.get("Origin") && request.headers.get("Origin") !== url.origin) {
         return new Response("Forbidden origin", { status: 403 });
       }
-      if (
-        !request.headers.get("Content-Type")?.startsWith("application/json")
-      ) {
-        return Response.json(
-          { error: "Use application/json" },
-          { status: 415 },
-        );
+      if (!request.headers.get("Content-Type")?.startsWith("application/json")) {
+        return Response.json({ error: "Use application/json" }, { status: 415 });
       }
       if (Number(request.headers.get("Content-Length") ?? 0) > 100_000) {
         return new Response("Message too large", { status: 413 });
@@ -80,9 +62,7 @@ export default {
           {
             messages: state.messages.map((message) => ({
               ...message,
-              html: message.result.text
-                ? renderMarkdown(message.result.text)
-                : "",
+              html: message.result.text ? renderMarkdown(message.result.text) : "",
             })),
           },
           { headers },
@@ -106,13 +86,10 @@ export default {
         if (text.length > 24_000) {
           return new Response("Message too large", { status: 413 });
         }
-        return Response.json(
-          await agent.capture(captureInput.parse(JSON.parse(text))),
-          {
-            status: 202,
-            headers,
-          },
-        );
+        return Response.json(await agent.capture(captureInput.parse(JSON.parse(text))), {
+          status: 202,
+          headers,
+        });
       }
       if (request.method === "POST" && url.pathname === "/api/retry") {
         return Response.json(await agent.retry(), { headers });

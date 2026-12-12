@@ -114,11 +114,7 @@ try {
     .replace(/^```(?:json)?\s*/, "")
     .replace(/\s*```$/, "");
   const raw = JSON.parse(text);
-  if (
-    raw.groups.some((g) =>
-      g.item_ids.some((id) => ["trash", "pajamas"].includes(id)),
-    )
-  ) {
+  if (raw.groups.some((g) => g.item_ids.some((id) => ["trash", "pajamas"].includes(id)))) {
     throw new Error("Organizer grouped a sub-item");
   }
   const plan = validatePlan(raw, items);

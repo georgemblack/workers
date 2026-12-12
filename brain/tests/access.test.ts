@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { requireAccess } from "../src/access";
 it("fails closed when no Access application is configured", async () => {
   const result = await requireAccess({}, "");
@@ -31,10 +31,7 @@ it("recognizes browser identities and service identities", async () => {
     ),
   ).toEqual({ service: false });
   expect(
-    await requireAccess(
-      { access: { aud: "brain", getIdentity: async () => undefined } },
-      "brain",
-    ),
+    await requireAccess({ access: { aud: "brain", getIdentity: async () => undefined } }, "brain"),
   ).toEqual({ service: true });
 });
 it("fails closed if identity lookup fails", async () => {

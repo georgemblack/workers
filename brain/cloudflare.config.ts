@@ -19,9 +19,7 @@ export default defineConfig({
       AI_GATEWAY: bindings.text("main"),
       TIMEZONE: bindings.text("America/Chicago"),
       // Brain Access app targets this Worker, including its workers.dev hostname.
-      ACCESS_AUD: bindings.text(
-        "07824b62bf6eb9bf2879f3dcb5832c812103e98466c0e9fabb44e22d55c65cb0",
-      ),
+      ACCESS_AUD: bindings.text("07824b62bf6eb9bf2879f3dcb5832c812103e98466c0e9fabb44e22d55c65cb0"),
     },
   },
 });

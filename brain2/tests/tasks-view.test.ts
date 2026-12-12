@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "vite-plus/test";
 import { Store } from "../src/store";
 import type { SQL } from "../src/store";
 import { registry } from "../src/modules";
@@ -99,9 +99,7 @@ function set(title: string, patch: Record<string, unknown>) {
 }
 // Rows as nested titles, so expectations read like the dashboard.
 const titles = (rows: Array<Row>): Array<unknown> =>
-  rows.map((r) =>
-    r.children.length ? [r.title, titles(r.children)] : r.title,
-  );
+  rows.map((r) => (r.children.length ? [r.title, titles(r.children)] : r.title));
 const areas = (v: TasksView) => v.areas.map((a) => [a.title, titles(a.items)]);
 
 it("nests every sub-task under its parent, at any depth", () => {
@@ -111,10 +109,7 @@ it("nests every sub-task under its parent, at any depth", () => {
   task("Cut boards", { parent: "Build frames" });
   task("Pick a spot", { parent: "Plan garden beds", status: "done" });
   expect(areas(view(store, today))).toEqual([
-    [
-      "Home",
-      [["Plan garden beds", [["Build frames", ["Cut boards"]], "Buy seeds"]]],
-    ],
+    ["Home", [["Plan garden beds", [["Build frames", ["Cut boards"]], "Buy seeds"]]]],
   ]);
 });
 
@@ -153,10 +148,7 @@ it("sorts someday last, then by due date, priority and title", () => {
   task("Mow lawn", { priority: "high" });
   task("Bake bread");
   expect(areas(view(store, today))).toEqual([
-    [
-      "Home",
-      ["Clean gutters", "Mow lawn", "Bake bread", "Wash car", "Fix bike"],
-    ],
+    ["Home", ["Clean gutters", "Mow lawn", "Bake bread", "Wash car", "Fix bike"]],
   ]);
 });
 
@@ -204,9 +196,7 @@ it("formats timing, preferring an explicit label", () => {
       today,
     );
   expect(at({})).toBe("");
-  expect(at({ due_label: "Mid-November", due_date: "2026-11-15" })).toBe(
-    "Mid-November",
-  );
+  expect(at({ due_label: "Mid-November", due_date: "2026-11-15" })).toBe("Mid-November");
   expect(at({ due_date: "2026-11-30" })).toBe("By Nov 30");
   expect(at({ due_date: "2026-10-27" })).toBe("By Tue, Oct 27");
   expect(at({ due_date: "2026-10-24" })).toBe("Tomorrow");
@@ -218,9 +208,7 @@ it("formats timing, preferring an explicit label", () => {
 });
 
 it("uses the user's local calendar date", () => {
-  expect(localToday("America/Chicago", new Date("2026-10-23T02:00:00Z"))).toBe(
-    "2026-10-22",
-  );
+  expect(localToday("America/Chicago", new Date("2026-10-23T02:00:00Z"))).toBe("2026-10-22");
 });
 
 it("indexes areas and open tasks for the prompt", () => {

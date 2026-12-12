@@ -17,10 +17,7 @@ export function rawResponse(value: unknown): Response {
     "body" in value
   ) {
     const response = value as Response;
-    if (
-      typeof response.headers?.get === "function" &&
-      typeof response.status === "number"
-    ) {
+    if (typeof response.headers?.get === "function" && typeof response.status === "number") {
       return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,
@@ -38,25 +35,20 @@ export function rawResponse(value: unknown): Response {
   }
   throw new Error("Workers AI returned no response");
 }
-export function compatibleAI(
-  binding: Ai,
-  requiredHeaders: Record<string, string> = {},
-): Ai {
+export function compatibleAI(binding: Ai, requiredHeaders: Record<string, string> = {}): Ai {
   return new Proxy(binding, {
     get(target, key) {
       if (key === "run") {
         return async (...args: Array<unknown>) => {
           if (Object.keys(requiredHeaders).length) {
-            const options = args[2] as
-              { extraHeaders?: Record<string, string> } | undefined;
+            const options = args[2] as { extraHeaders?: Record<string, string> } | undefined;
             args[2] = {
               ...options,
               extraHeaders: { ...options?.extraHeaders, ...requiredHeaders },
             };
           }
           const value = await Reflect.apply(target.run, target, args);
-          const options = args[2] as
-            { returnRawResponse?: boolean } | undefined;
+          const options = args[2] as { returnRawResponse?: boolean } | undefined;
           return options?.returnRawResponse ? rawResponse(value) : value;
         };
       }

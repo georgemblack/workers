@@ -2,18 +2,11 @@ import { z } from "zod";
 import type { NodeType } from "../types";
 import { stringProp } from "../props";
 
-export const taskStatuses = [
-  "open",
-  "waiting",
-  "someday",
-  "done",
-  "dropped",
-] as const;
+export const taskStatuses = ["open", "waiting", "someday", "done", "dropped"] as const;
 export const closedTaskStatuses = ["done", "dropped"];
 
 // Words whose meaning changes as days pass. Those belong in due_date only.
-const relative =
-  /\b(today|tonight|tomorrow|yesterday|this|next|weekend|now|soon)\b/i;
+const relative = /\b(today|tonight|tomorrow|yesterday|this|next|weekend|now|soon)\b/i;
 
 export const task: NodeType = {
   props: z.object({
@@ -50,9 +43,7 @@ export const task: NodeType = {
     if (closedTaskStatuses.includes(node.status)) {
       return;
     }
-    const parent = node.links.parent?.[0]
-      ? store.getNode(node.links.parent[0])
-      : null;
+    const parent = node.links.parent?.[0] ? store.getNode(node.links.parent[0]) : null;
     const topLevel = !parent || closedTaskStatuses.includes(parent.status);
     if (topLevel && !node.links.in_area?.length) {
       throw new Error("Top-level tasks need an area (links.in_area)");

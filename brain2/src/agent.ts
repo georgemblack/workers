@@ -12,12 +12,7 @@ import { modules, registry } from "./modules";
 import { toolsFor, nodeDetail } from "./tools";
 import { messageText, sections, today } from "./prompt";
 import { renderMarkdown } from "./markdown";
-import type {
-  ChatMessage,
-  ImportFile,
-  NodeDetail,
-  StateResponse,
-} from "./shared/contracts";
+import type { ChatMessage, ImportFile, NodeDetail, StateResponse } from "./shared/contracts";
 
 export interface Env {
   BRAIN: DurableObjectNamespace<Brain2>;
@@ -30,11 +25,7 @@ export interface Env {
 }
 
 export class Brain2 extends DurableObject<Env> {
-  store = new Store(
-    this.ctx.storage.sql,
-    (fn) => this.ctx.storage.transactionSync(fn),
-    registry,
-  );
+  store = new Store(this.ctx.storage.sql, (fn) => this.ctx.storage.transactionSync(fn), registry);
   ai = createBrainAI(this.env.AI, this.env.AI_GATEWAY);
   registry = createRegistry();
   harness = new PiHarness({
@@ -91,23 +82,16 @@ export class Brain2 extends DurableObject<Env> {
           pending = true;
         }
       } else {
-        this.store.result(
-          delivery.id,
-          await this.harness.wait(delivery.id),
-          true,
-        );
+        this.store.result(delivery.id, await this.harness.wait(delivery.id), true);
       }
     }
-    return (
-      pending || this.store.deliveries().some((d) => d.state === "pending")
-    );
+    return pending || this.store.deliveries().some((d) => d.state === "pending");
   }
   private async submitCapture(capture: CaptureRow) {
     await this.ensureModel();
-    const receipt = await this.harness.submit(
-      messageText(this.store, capture, this.env.TIMEZONE),
-      { operationId: capture.id },
-    );
+    const receipt = await this.harness.submit(messageText(this.store, capture, this.env.TIMEZONE), {
+      operationId: capture.id,
+    });
     this.store.accepted(capture.id);
     return receipt;
   }
@@ -175,17 +159,13 @@ export class Brain2 extends DurableObject<Env> {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     const views = Object.fromEntries(
       modules.flatMap((module) =>
-        module.title && module.view
-          ? [[module.id, module.view(this.store, date)]]
-          : [],
+        module.title && module.view ? [[module.id, module.view(this.store, date)]] : [],
       ),
     ) as StateResponse["views"];
     return {
       rev: current,
       messages: this.store.conversation().map((message): ChatMessage => {
-        const status = isChatStatus(message.result.status)
-          ? message.result.status
-          : "queued";
+        const status = isChatStatus(message.result.status) ? message.result.status : "queued";
         const chatMessage: ChatMessage = {
           id: message.id,
           text: message.text,
@@ -197,9 +177,7 @@ export class Brain2 extends DurableObject<Env> {
             .map((node) => ({ id: node.id, title: node.title })),
           status,
           reply_html:
-            status === "done" && message.result.text
-              ? renderMarkdown(message.result.text)
-              : "",
+            status === "done" && message.result.text ? renderMarkdown(message.result.text) : "",
         };
         if (status === "unanswered") {
           chatMessage.detail = message.result.detail ?? message.result.reason;
@@ -207,9 +185,7 @@ export class Brain2 extends DurableObject<Env> {
         return chatMessage;
       }),
       tabs: modules.flatMap((module) =>
-        module.title && module.view
-          ? [{ id: module.id, title: module.title }]
-          : [],
+        module.title && module.view ? [{ id: module.id, title: module.title }] : [],
       ),
       views,
     };
@@ -245,13 +221,7 @@ export class Brain2 extends DurableObject<Env> {
   }
 }
 
-const chatStatuses = new Set([
-  "queued",
-  "running",
-  "done",
-  "unanswered",
-  "parked",
-]);
+const chatStatuses = new Set(["queued", "running", "done", "unanswered", "parked"]);
 
 function isChatStatus(status: string): status is ChatMessage["status"] {
   return chatStatuses.has(status);

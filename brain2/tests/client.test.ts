@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import {
   addRef,
   filterPeople,
@@ -27,13 +27,7 @@ it("adds references once, up to five, and removes them", () => {
   for (let n = 2; n <= 7; n++) {
     refs = addRef(refs, ref(n));
   }
-  expect(refs.map((r) => r.id)).toEqual([
-    "task_1",
-    "task_2",
-    "task_3",
-    "task_4",
-    "task_5",
-  ]);
+  expect(refs.map((r) => r.id)).toEqual(["task_1", "task_2", "task_3", "task_4", "task_5"]);
   expect(removeRef(refs, "task_3").map((r) => r.id)).toEqual([
     "task_1",
     "task_2",

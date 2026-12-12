@@ -27,11 +27,7 @@ const csp =
   "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 
 export default {
-  async fetch(
-    request: Request,
-    env: Env,
-    ctx: ExecutionContext,
-  ): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const refused = await guard(request, env, ctx);
     if (refused) {
       return refused;
@@ -40,10 +36,7 @@ export default {
     const headers = securityHeaders;
     const agent = env.BRAIN.getByName("personal");
     try {
-      if (
-        request.method === "GET" &&
-        (url.pathname === "/" || url.pathname === "/admin/import")
-      ) {
+      if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/admin/import")) {
         return new Response(shell, {
           headers: {
             ...headers,
@@ -67,9 +60,7 @@ export default {
       }
       if (request.method === "GET" && url.pathname === "/api/state") {
         const param = url.searchParams.get("rev");
-        const state = await agent.stateSnapshot(
-          param === null ? undefined : Number(param),
-        );
+        const state = await agent.stateSnapshot(param === null ? undefined : Number(param));
         return state
           ? Response.json(state, { headers })
           : new Response(null, { status: 204, headers });
@@ -89,10 +80,10 @@ export default {
         if (text.length > 24_000) {
           return new Response("Message too large", { status: 413 });
         }
-        return Response.json(
-          await agent.capture(captureInput.parse(JSON.parse(text))),
-          { status: 202, headers },
-        );
+        return Response.json(await agent.capture(captureInput.parse(JSON.parse(text))), {
+          status: 202,
+          headers,
+        });
       }
       // One-time import of data from brain (plan 07). Browser identity only;
       // the guard already keeps service tokens out.
@@ -104,10 +95,7 @@ export default {
         // The store checks the file's format and validates each record as it imports it.
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         const file = JSON.parse(text) as ImportFile;
-        const result = await agent.importFile(
-          file,
-          url.searchParams.get("dry_run") !== "0",
-        );
+        const result = await agent.importFile(file, url.searchParams.get("dry_run") !== "0");
         return Response.json(result, {
           status: result.ok ? 200 : 400,
           headers,

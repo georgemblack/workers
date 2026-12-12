@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, expect, it } from "vitest";
+import { beforeAll, afterAll, expect, it } from "vite-plus/test";
 import { createRuntime, completion, reply } from "../scripts/runtime.mjs";
 let app;
 let calls = 0;
@@ -14,8 +14,7 @@ beforeAll(async () => {
     const call_id = "call_" + source;
     if (
       input.input?.some(
-        (entry) =>
-          entry.type === "function_call_output" && entry.call_id === call_id,
+        (entry) => entry.type === "function_call_output" && entry.call_id === call_id,
       )
     ) {
       return reply("**Saved**");
@@ -48,9 +47,7 @@ afterAll(async () => {
 it("persists a real Pi tool mutation once, caches the reply, and serves side-effect-free reads", async () => {
   const receipt = await app.send("runtime-one", "Buy diapers for the baby");
   expect(receipt.accepted).toBe(true);
-  expect((await app.wait("runtime-one")).html).toContain(
-    "<strong>Saved</strong>",
-  );
+  expect((await app.wait("runtime-one")).html).toContain("<strong>Saved</strong>");
   const exported = await app.json("/api/export");
   expect(exported.tables.brain_records).toHaveLength(1);
   expect(exported.tables.brain_changes).toHaveLength(1);
@@ -60,9 +57,7 @@ it("persists a real Pi tool mutation once, caches the reply, and serves side-eff
     await app.json("/api/chat");
   }
   expect(calls).toBe(count);
-  expect(
-    (await app.send("runtime-one", "Buy diapers for the baby")).accepted,
-  ).toBe(false);
+  expect((await app.send("runtime-one", "Buy diapers for the baby")).accepted).toBe(false);
   expect((await app.json("/api/export")).tables.brain_changes).toHaveLength(1);
   expect((await app.json("/api/diagnostics")).captures.failed).toBe(0);
 }, 60_000);
@@ -74,9 +69,7 @@ it("returns stable HTTP errors across RPC and removes obsolete mutation APIs", a
       body: JSON.stringify(body),
     });
   expect((await send({})).status).toBe(400);
-  expect(
-    (await send({ id: "runtime-one", text: "Different message" })).status,
-  ).toBe(409);
+  expect((await send({ id: "runtime-one", text: "Different message" })).status).toBe(409);
   expect(
     (
       await app.request("/api/items/runtime-one-task", {
@@ -87,21 +80,15 @@ it("returns stable HTTP errors across RPC and removes obsolete mutation APIs", a
     ).status,
   ).toBe(404);
   expect(
-    (
-      await app.runtime.dispatchFetch(
-        "https://unauthenticated.example/api/export",
-      )
-    ).status,
+    (await app.runtime.dispatchFetch("https://unauthenticated.example/api/export")).status,
   ).toBe(403);
   const response = await app.request("/api/export");
   expect(response.headers.get("Content-Disposition")).toContain("attachment");
 });
 it("recovers a stored capture/submit gap after eviction without any chat-page polling", async () => {
-  const storage = await app.runtime.unsafeGetDurableObjectStorage(
-    "brain-test",
-    "Brain",
-    { name: "personal" },
-  );
+  const storage = await app.runtime.unsafeGetDurableObjectStorage("brain-test", "Brain", {
+    name: "personal",
+  });
   await storage.exec(
     "INSERT INTO brain_captures VALUES (?,?,?,?)",
     "runtime-gap",
@@ -118,13 +105,9 @@ it("recovers a stored capture/submit gap after eviction without any chat-page po
     setTimeout(resolve, 12_000);
   });
   const exported = await app.json("/api/export");
+  expect(exported.tables.brain_records.some((row) => row.id === "runtime-gap-task")).toBe(true);
   expect(
-    exported.tables.brain_records.some((row) => row.id === "runtime-gap-task"),
-  ).toBe(true);
-  expect(
-    exported.tables.brain_changes.filter(
-      (row) => row.source_id === "runtime-gap",
-    ),
+    exported.tables.brain_changes.filter((row) => row.source_id === "runtime-gap"),
   ).toHaveLength(1);
   expect((await app.wait("runtime-gap")).result.status).toBe("done");
 }, 60_000);

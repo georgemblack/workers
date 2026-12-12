@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 import { Store } from "../src/store";
 import type { SQL } from "../src/store";
@@ -149,9 +149,7 @@ describe("captures", () => {
     store.capture("m1", message);
     expect(store.conversation()).toHaveLength(1);
     expect(store.deliveries()).toEqual([{ id: "m1", state: "pending" }]);
-    expect(() => store.capture("m1", { ...message, text: "Fix bike" })).toThrow(
-      /already used/,
-    );
+    expect(() => store.capture("m1", { ...message, text: "Fix bike" })).toThrow(/already used/);
   });
   it("bumps the revision when a message arrives or a reply is stored", () => {
     const start = store.rev();
@@ -181,9 +179,7 @@ describe("migrations", () => {
     db.prepare("DELETE FROM deliveries").run();
     const reopened = open(db).store;
     expect(reopened.deliveries()).toEqual([{ id: "m1", state: "pending" }]);
-    expect(
-      db.prepare("SELECT value FROM meta WHERE key = 'schema'").get(),
-    ).toEqual({ value: "3" });
+    expect(db.prepare("SELECT value FROM meta WHERE key = 'schema'").get()).toEqual({ value: "3" });
     // Reopening again changes nothing and keeps existing data.
     open(db);
     expect(reopened.search("passport").messages).toHaveLength(1);
@@ -263,12 +259,8 @@ describe("nodes", () => {
       props: { priority: "high", due: "2026-11-24" },
       version: 2,
     });
-    expect(update(task.id, "task", 2, { props: { due: null } }).props.due).toBe(
-      null,
-    );
-    expect(() => update(task.id, "task", 1, { title: "Old" })).toThrow(
-      /Version conflict/,
-    );
+    expect(update(task.id, "task", 2, { props: { due: null } }).props.due).toBe(null);
+    expect(() => update(task.id, "task", 1, { title: "Old" })).toThrow(/Version conflict/);
     expect(store.getNode(task.id)!.title).toBe("Renew passport");
   });
   it("rejects unknown sources, types, fields, statuses and type changes", () => {
@@ -283,22 +275,18 @@ describe("nodes", () => {
         mutationId: "x1",
       }),
     ).toThrow(/Unknown source/);
-    expect(() => create("recipe", { title: "Soup" })).toThrow(
-      /Unknown record type/,
+    expect(() => create("recipe", { title: "Soup" })).toThrow(/Unknown record type/);
+    expect(() => create("task", { title: "A", props: { colour: "red" } })).toThrow(
+      /Unknown field for task: colour/,
     );
-    expect(() =>
-      create("task", { title: "A", props: { colour: "red" } }),
-    ).toThrow(/Unknown field for task: colour/);
     expect(() => create("task", { title: "A", status: "maybe" })).toThrow(
       /must be one of: open, done/,
     );
-    expect(() =>
-      create("task", { title: "A", props: { due: "soon" } }),
-    ).toThrow(/Invalid fields.due/);
-    expect(() => create("task", { title: " " })).toThrow(/Invalid title/);
-    expect(() => update(task.id, "area", 1, { title: "Home" })).toThrow(
-      /is a task, not a area/,
+    expect(() => create("task", { title: "A", props: { due: "soon" } })).toThrow(
+      /Invalid fields.due/,
     );
+    expect(() => create("task", { title: " " })).toThrow(/Invalid title/);
+    expect(() => update(task.id, "area", 1, { title: "Home" })).toThrow(/is a task, not a area/);
   });
   it("runs the type's validate hook and writes nothing when it fails", () => {
     const rev = store.rev();
@@ -331,50 +319,37 @@ describe("links", () => {
       in_area: [home.id],
       about: [jane.id],
     });
-    expect(update(task.id, "task", 2, {}, { parent: [] }).links.parent).toEqual(
-      [],
-    );
+    expect(update(task.id, "task", 2, {}, { parent: [] }).links.parent).toEqual([]);
     expect(store.getNode(task.id)!.links.in_area).toEqual([home.id]);
   });
   it("enforce single targets, target types, existence and no self-links", () => {
     const a = create("task", { title: "Plan garden beds" });
     const b = create("task", { title: "Fix bike" });
     const home = create("area", { title: "Home" });
-    expect(() =>
-      create("task", { title: "x" }, { parent: [a.id, b.id] }),
-    ).toThrow(/at most one/);
+    expect(() => create("task", { title: "x" }, { parent: [a.id, b.id] })).toThrow(/at most one/);
     expect(() => create("task", { title: "x" }, { parent: [home.id] })).toThrow(
       /must point to task, not area/,
     );
-    expect(() =>
-      create("task", { title: "x" }, { parent: ["task_missing"] }),
-    ).toThrow(/no record with ID task_missing/);
+    expect(() => create("task", { title: "x" }, { parent: ["task_missing"] })).toThrow(
+      /no record with ID task_missing/,
+    );
     expect(() => create("task", { title: "x" }, { cousin: [a.id] })).toThrow(
       /Unknown link "cousin"/,
     );
-    expect(() => update(a.id, "task", 1, {}, { parent: [a.id] })).toThrow(
-      /link to itself/,
-    );
+    expect(() => update(a.id, "task", 1, {}, { parent: [a.id] })).toThrow(/link to itself/);
   });
   it("can be read in both directions", () => {
     const home = create("area", { title: "Home" });
-    const garden = create(
-      "task",
-      { title: "Plan garden beds" },
-      { in_area: [home.id] },
-    );
-    create(
-      "task",
-      { title: "Buy seeds" },
-      { parent: [garden.id], in_area: [home.id] },
-    );
+    const garden = create("task", { title: "Plan garden beds" }, { in_area: [home.id] });
+    create("task", { title: "Buy seeds" }, { parent: [garden.id], in_area: [home.id] });
     create("task", { title: "Renew passport" });
-    expect(
-      store.listNodes({ type: "task", linkedTo: home.id }).map((n) => n.title),
-    ).toEqual(["Buy seeds", "Plan garden beds"]);
-    expect(
-      store.backlinks(garden.id).map((b) => [b.rel, b.node.title]),
-    ).toEqual([["parent", "Buy seeds"]]);
+    expect(store.listNodes({ type: "task", linkedTo: home.id }).map((n) => n.title)).toEqual([
+      "Buy seeds",
+      "Plan garden beds",
+    ]);
+    expect(store.backlinks(garden.id).map((b) => [b.rel, b.node.title])).toEqual([
+      ["parent", "Buy seeds"],
+    ]);
     expect(store.backlinks(home.id, "parent")).toEqual([]);
     expect(store.listNodes({ type: "task", status: ["done"] })).toEqual([]);
   });
@@ -386,19 +361,12 @@ describe("entries", () => {
     const john = create("person", { title: "John" });
     const fact = addEntry([john.id], "Went to Platteville for school");
     const older = addEntry([jane.id, john.id], "Met at the park", "2026-11-10");
-    const newer = addEntry(
-      [jane.id],
-      "Saw them at the park again",
-      "2026-11-14",
-    );
+    const newer = addEntry([jane.id], "Saw them at the park again", "2026-11-14");
     expect(store.entriesFor([john.id])).toEqual({
       facts: [fact],
       timeline: [older],
     });
-    expect(store.entriesFor([jane.id]).timeline.map((e) => e.id)).toEqual([
-      newer.id,
-      older.id,
-    ]);
+    expect(store.entriesFor([jane.id]).timeline.map((e) => e.id)).toEqual([newer.id, older.id]);
     // An entry on both nodes appears once when both are asked for.
     expect(store.entriesFor([jane.id, john.id]).timeline).toHaveLength(2);
     expect(store.entriesFor([jane.id], { limit: 1 }).timeline).toEqual([newer]);
@@ -440,11 +408,7 @@ describe("entries", () => {
 describe("merge", () => {
   it("moves links and entries, adds aliases and leaves no self-links", () => {
     const millers = create("group", { title: "Miller household" });
-    const jane = create(
-      "person",
-      { title: "Jane Miller" },
-      { member_of: [millers.id] },
-    );
+    const jane = create("person", { title: "Jane Miller" }, { member_of: [millers.id] });
     const john = create("person", { title: "John" }, { spouse_of: [jane.id] });
     const dupe = create(
       "person",
@@ -452,11 +416,7 @@ describe("merge", () => {
       { spouse_of: [john.id] },
     );
     update(john.id, "person", 1, {}, { spouse_of: [dupe.id] });
-    const task = create(
-      "task",
-      { title: "Return casserole dish" },
-      { about: [dupe.id, jane.id] },
-    );
+    const task = create("task", { title: "Return casserole dish" }, { about: [dupe.id, jane.id] });
     const entry = addEntry([dupe.id], "Likes gardening");
     const kept = store.mergeNodes({
       keepId: jane.id,
@@ -473,16 +433,14 @@ describe("merge", () => {
     expect(store.getNode(dupe.id)).toBeNull();
     expect(store.getNode(john.id)!.links.spouse_of).toEqual([jane.id]);
     expect(store.getNode(task.id)!.links.about).toEqual([jane.id]);
-    expect(store.entriesFor([jane.id]).facts.map((e) => e.id)).toEqual([
-      entry.id,
-    ]);
+    expect(store.entriesFor([jane.id]).facts.map((e) => e.id)).toEqual([entry.id]);
     expect(store.search("Jayne").nodes.map((n) => n.id)).toEqual([jane.id]);
     expect(store.changesFor(dupe.id, 5)[0].after).toEqual({
       merged_into: jane.id,
     });
-    expect(
-      db.prepare("SELECT count(*) AS n FROM links WHERE from_id = to_id").get(),
-    ).toEqual({ n: 0 });
+    expect(db.prepare("SELECT count(*) AS n FROM links WHERE from_id = to_id").get()).toEqual({
+      n: 0,
+    });
     // Replaying the merge returns the same result without changing anything.
     const rev = store.rev();
     expect(
@@ -520,9 +478,7 @@ describe("search", () => {
     addEntry([jonah.id], "Started kindergarten", "2026-09-01");
     const found = store.search("derailleur");
     expect(found.nodes.map((n) => n.id)).toEqual([task.id]);
-    expect(store.search("jonah").entries.map((e) => e.text)).toEqual([
-      "Started kindergarten",
-    ]);
+    expect(store.search("jonah").entries.map((e) => e.text)).toEqual(["Started kindergarten"]);
     expect(store.search("passport").messages.map((m) => m.id)).toEqual(["m1"]);
     expect(store.search("derailleur", { types: ["person"] }).nodes).toEqual([]);
     expect(store.search("type-specific text").nodes).toEqual([]);
@@ -544,16 +500,12 @@ describe("search", () => {
     expect(store.search("wifi").nodes.map((n) => n.id)).toEqual([note.id]);
     expect(store.search("Wi-Fi").nodes.map((n) => n.id)).toEqual([note.id]);
     expect(store.search("email").nodes.map((n) => n.id)).toEqual([note.id]);
-    expect(store.search("US adapter").entries.map((e) => e.id)).toEqual([
-      entry.id,
-    ]);
+    expect(store.search("US adapter").entries.map((e) => e.id)).toEqual([entry.id]);
     expect(store.search("wifi").messages.map((m) => m.id)).toEqual(["m2"]);
   });
   it("rebuilds search rows written before joined forms were indexed", () => {
     const note = create("task", { title: "Wi-Fi password" });
-    db.prepare("UPDATE search SET text = 'Wi-Fi password' WHERE id = ?").run(
-      note.id,
-    );
+    db.prepare("UPDATE search SET text = 'Wi-Fi password' WHERE id = ?").run(note.id);
     db.prepare("DELETE FROM meta WHERE key = 'search'").run();
     expect(store.search("wifi").nodes).toEqual([]);
     expect(
@@ -576,16 +528,9 @@ describe("search", () => {
 });
 
 describe("import", () => {
-  const file = (
-    nodes: ImportFile["nodes"],
-    entries: ImportFile["entries"] = [],
-  ) => ({ format: "brain2-import", version: 1, nodes, entries }) as ImportFile;
-  const node = (
-    id: string,
-    type: string,
-    title: string,
-    rest: object = {},
-  ) => ({
+  const file = (nodes: ImportFile["nodes"], entries: ImportFile["entries"] = []) =>
+    ({ format: "brain2-import", version: 1, nodes, entries }) as ImportFile;
+  const node = (id: string, type: string, title: string, rest: object = {}) => ({
     id,
     type,
     title,
@@ -615,9 +560,7 @@ describe("import", () => {
       "m1",
     );
     expect(result).toEqual({ nodes: 2, entries: 1 });
-    expect(store.getNode("legacy-garden")!.links.in_area).toEqual([
-      "area-home",
-    ]);
+    expect(store.getNode("legacy-garden")!.links.in_area).toEqual(["area-home"]);
     expect(store.entriesFor(["legacy-garden"]).facts).toHaveLength(1);
     expect(store.changesFor("legacy-garden", 5)).toHaveLength(1);
   });
@@ -640,9 +583,9 @@ describe("import", () => {
       version: 2,
     });
     store.importAll(file([node("area-home", "area", "Home")]), "m1");
-    expect(() =>
-      store.importAll(file([node("area-home", "area", "Home")]), "m1"),
-    ).toThrow(/already exists/);
+    expect(() => store.importAll(file([node("area-home", "area", "Home")]), "m1")).toThrow(
+      /already exists/,
+    );
   });
   it("rolls back entirely when one record is invalid", () => {
     const rev = store.rev();

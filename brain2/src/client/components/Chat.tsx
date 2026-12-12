@@ -13,12 +13,7 @@ const time = (iso: string) =>
 function Reply({ message }: { message: ChatMessage }) {
   // reply_html comes from the server's Markdown renderer, which escapes raw HTML.
   if (message.status === "done" && message.reply_html) {
-    return (
-      <div
-        class="markdown"
-        dangerouslySetInnerHTML={{ __html: message.reply_html }}
-      />
-    );
+    return <div class="markdown" dangerouslySetInnerHTML={{ __html: message.reply_html }} />;
   }
   const text =
     message.status === "unanswered"
@@ -107,9 +102,7 @@ export function Chat({
             </div>
             <div class="message-text">{m.text}</div>
             {m.refs.length > 0 && (
-              <div class="speaker mine">
-                About: {m.refs.map((r) => r.title).join(", ")}
-              </div>
+              <div class="speaker mine">About: {m.refs.map((r) => r.title).join(", ")}</div>
             )}
             <div class="reply">
               <div class="speaker">brain</div>
@@ -117,9 +110,7 @@ export function Chat({
             </div>
           </article>
         ))}
-        {!messages.length && (
-          <p class="empty">Tell me what&apos;s on your mind.</p>
-        )}
+        {!messages.length && <p class="empty">Tell me what&apos;s on your mind.</p>}
       </div>
       {messages.some((m) => m.status === "parked") && (
         <button type="button" class="retry" onClick={onRetry}>
@@ -158,12 +149,7 @@ export function Chat({
           onInput={(e) => setText(e.currentTarget.value)}
           onKeyDown={(e) => {
             // Enter sends; Shift+Enter is a newline; never send mid-IME composition.
-            if (
-              e.key === "Enter" &&
-              !e.shiftKey &&
-              !e.isComposing &&
-              e.keyCode !== 229
-            ) {
+            if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
               e.preventDefault();
               if (!e.repeat) {
                 void send();

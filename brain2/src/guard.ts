@@ -25,10 +25,7 @@ export async function guard(
   const url = new URL(request.url);
   let service = false;
   // The Access bypass only ever applies to a local dev server.
-  if (!(
-    env.LOCAL_DEV === "true" &&
-    ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-  )) {
+  if (!(env.LOCAL_DEV === "true" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))) {
     const authorization = await requireAccess(ctx, env.ACCESS_AUD);
     if (!("service" in authorization)) {
       return authorization;
@@ -36,20 +33,14 @@ export async function guard(
     service = authorization.service;
   }
   // Service tokens (Apple Shortcuts) can send messages and nothing else.
-  if (
-    service &&
-    !(request.method === "POST" && url.pathname === "/api/messages")
-  ) {
+  if (service && !(request.method === "POST" && url.pathname === "/api/messages")) {
     return Response.json(
       { error: "Service tokens may only capture messages" },
       { status: 403, headers: securityHeaders },
     );
   }
   if (!["GET", "HEAD"].includes(request.method)) {
-    if (
-      request.headers.get("Origin") &&
-      request.headers.get("Origin") !== url.origin
-    ) {
+    if (request.headers.get("Origin") && request.headers.get("Origin") !== url.origin) {
       return new Response("Forbidden origin", { status: 403 });
     }
     if (!request.headers.get("Content-Type")?.startsWith("application/json")) {
