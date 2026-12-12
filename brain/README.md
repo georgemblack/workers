@@ -52,7 +52,7 @@ Remote build trigger `11810f1a-22b2-46e4-9820-f5c6f8fbd3eb` uses the existing Gi
 - Watch path: `brain/*`, matching the other monorepo Workers' path-filter convention.
 - Build command: empty; `pnpm run deploy` performs the build and deployment.
 - Caching: disabled, matching Terminal and Link Manager.
-- Remote build environment: `PNPM_VERSION=11.24.0`, `NODE_VERSION=24.18.0`.
+- Remote build environment: no variables. pnpm reads the Node and pnpm versions from `devEngines` in `package.json`, matching the other monorepo Workers.
 
 These settings live remotely in Workers Builds, outside `cloudflare.config.ts`. Automatic deployment requires the Brain files to be committed and pushed to the repository.
 
