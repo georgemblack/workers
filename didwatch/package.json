@@ -1,12 +1,14 @@
 {
   "name": "didwatch",
+  "private": true,
   "type": "module",
   "scripts": {
     "dev": "cf dev",
     "deploy": "cf deploy",
     "dryrun": "cf deploy --dry-run",
     "check": "vp check",
-    "typegen": "cf workers types"
+    "typegen": "cf workers types",
+    "test": "vp test run"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.2.0",

@@ -11,17 +11,23 @@ This project is a monorepo containing personal Cloudflare workers. Each top-leve
 * `terminal`: Hono API that stores data in D1 and exposes an aggregated view for a terminal display
 * `didwatch`: Cron job that sends a push notification when my DID's PLC document changes
 * `blackmarket`: Allowance economy for the kids (paychecks, taxes, chores and a pretend stock market), with a React admin UI
+* `brain`: Chat-driven open-loop manager that turns unstructured messages into tasks and context with Workers AI
+* `brain2`: Ground-up rebuild of `brain` as an organizer for tasks, people and other areas of life
+* `idp`: Personal identity provider at idp.george.black: passkey sign-in that other apps trust
+* `tbdev`: Test worker that uses many bindings and writes example logs, traces and errors for the dashboard
+* `pds`: Single-user AT Protocol Personal Data Server. It stays on wrangler and can use different Node and pnpm versions. Leave it out of repo-wide changes unless asked
 
-Each project has it's own `AGENTS.md` with unqiue instructions.
+Some projects (`blackmarket`, `brain`, `brain2` and `didwatch`) have their own `AGENTS.md` with more instructions. Read it before you change that project.
 
 ## Commands
 
 All projects use `pnpm`, and share the following commands (which should be run to validate changes):
 
 * `pnpm run check`
+* `pnpm run test`
 * `pnpm run dryrun`
 
-All projects deploy with `pnpm run deploy`, and Cloudflare types can be generated via `pnpm run typegen`.
+All projects deploy with `pnpm run deploy`, and Cloudflare types can be generated via `pnpm run typegen` (except `tacklebox`, which has no TypeScript). Workers Builds deploys every project on a push to `master`, except `tacklebox` and `pds`, which deploy by hand.
 
 Each worker manages its dependencies independently. Run scripts from the worker's directory:
 
@@ -48,6 +54,10 @@ Every worker pins the same pnpm and Node versions in two places:
   ```
 
 * `.node-version`, containing just `26.15.0`, for version managers and Cloudflare Workers Builds (which doesn't read the Node version from `devEngines`).
+
+Do not add a `volta` field to `package.json`. It overrides `devEngines` on machines that use Volta.
+
+Each `package.json` has the keys `name`, `private: true`, `type`, `scripts`, `dependencies`, `devDependencies` and `devEngines`, in that order, and no `version`. The root `.gitignore` applies to every worker, so add a worker `.gitignore` only for paths that are special to that worker.
 
 When creating a new worker, copy this setup. When upgrading pnpm or Node, update every worker at once and run `pnpm install` in each to refresh its lockfile.
 

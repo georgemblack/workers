@@ -5,6 +5,7 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
   // Builds the worker from cloudflare.config.ts.
   plugins: [cloudflarePlugin()],
+  fmt: { ignorePatterns: [".cloudflare/**"] },
   lint: {
     extends: [cloudflare],
     env: cloudflare.env,
@@ -15,10 +16,5 @@ export default defineConfig({
     overrides: [{ files: ["src/**"], rules: { "no-console": "off" } }],
     options: { typeAware: true, typeCheck: true },
   },
-  fmt: {
-    ignorePatterns: ["*.gen.ts", ".cloudflare/**"],
-  },
-  test: {
-    passWithNoTests: true,
-  },
+  test: { passWithNoTests: true },
 });

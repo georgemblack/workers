@@ -1,5 +1,6 @@
 {
   "name": "terminal",
+  "private": true,
   "type": "module",
   "scripts": {
     "dev": "cf dev",
@@ -9,7 +10,8 @@
     "typegen": "cf workers types",
     "db:create": "cf d1 create terminal",
     "db:migrate:local": "cf d1 migrations apply bd7922ee-45a9-4b71-ae7c-b2255c2ce1c2 --local",
-    "db:migrate": "cf d1 migrations apply bd7922ee-45a9-4b71-ae7c-b2255c2ce1c2"
+    "db:migrate": "cf d1 migrations apply bd7922ee-45a9-4b71-ae7c-b2255c2ce1c2",
+    "test": "vp test run"
   },
   "dependencies": {
     "hono": "^4.12.16",

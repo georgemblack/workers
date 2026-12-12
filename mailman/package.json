@@ -1,6 +1,5 @@
 {
   "name": "mailman",
-  "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +7,8 @@
     "deploy": "cf deploy",
     "dryrun": "cf deploy --dry-run",
     "check": "vp check",
-    "typegen": "cf workers types"
+    "typegen": "cf workers types",
+    "test": "vp test run"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.2.0",
@@ -29,8 +29,5 @@
       "version": "26.15.0",
       "onFail": "download"
     }
-  },
-  "volta": {
-    "node": "24.14.0"
   }
 }

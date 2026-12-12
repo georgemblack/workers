@@ -1,5 +1,6 @@
 {
   "name": "idp",
+  "private": true,
   "type": "module",
   "scripts": {
     "dev": "pnpm run build:ui && cf dev",

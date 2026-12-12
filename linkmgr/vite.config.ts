@@ -17,7 +17,14 @@ const config = defineConfig({
     extends: [cloudflareLint],
     env: cloudflareLint.env,
     ignorePatterns: [...cloudflareLint.ignorePatterns, ".cloudflare/**", "src/routeTree.gen.ts"],
+    jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
+    rules: { "vite-plus/prefer-vite-plus-imports": "error" },
     overrides: [
+      {
+        // Server code logs through the console, which Cloudflare collects as Workers Logs.
+        files: ["src/data/**"],
+        rules: { "no-console": "off" },
+      },
       {
         // TanStack Start turns a thrown Response into the HTTP reply.
         files: ["src/**"],

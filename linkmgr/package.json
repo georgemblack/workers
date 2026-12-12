@@ -8,7 +8,8 @@
     "deploy": "vp build && cf deploy --prebuilt",
     "dryrun": "vp build && cf deploy --prebuilt --dry-run",
     "typegen": "cf workers types",
-    "check": "vp check"
+    "check": "vp check",
+    "test": "vp test run"
   },
   "dependencies": {
     "@cloudflare/kumo": "^2.19.0",
@@ -46,8 +47,5 @@
       "version": "26.15.0",
       "onFail": "download"
     }
-  },
-  "volta": {
-    "node": "24.14.0"
   }
 }
