@@ -2,16 +2,16 @@ import type { Email } from "./fastmail";
 import { CATEGORIES, CATEGORY_NAMES, MATCH_THRESHOLD } from "./rules";
 import type { Category } from "./rules";
 
-const CLASSIFY_MODEL = "@cf/cloudflare/clef";
+const CLASSIFY_MODEL = "@cf/cloudflare/clef-2";
 const SUMMARY_MODEL = "@cf/openai/gpt-oss-20b";
 
-// Clef isn't in the generated Workers AI types yet, so its request and response shapes are
-// added to the global model list here.
+// Clef 2 is not in the generated Workers AI types yet, so this file adds its request and
+// response shapes to the global model list.
 declare global {
   interface AiModels {
-    "@cf/cloudflare/clef": {
+    "@cf/cloudflare/clef-2": {
       inputs: {
-        model: "clef";
+        model: "clef-2";
         state: { from: string; subject: string; body: string };
         questions: Partial<Record<string, { type: "noul"; instructions: string }>>;
       };
@@ -30,7 +30,7 @@ export async function classify(env: CloudflareBindings, email: Email): Promise<C
   const categories = CATEGORY_NAMES;
 
   const { answers } = await env.AI.run(CLASSIFY_MODEL, {
-    model: "clef",
+    model: "clef-2",
     state: { from: email.from, subject: email.subject, body: email.body.slice(0, 8000) },
     questions: Object.fromEntries(
       categories.map((c) => [c, { type: "noul", instructions: CATEGORIES[c].question }]),
