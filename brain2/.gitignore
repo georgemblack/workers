@@ -1,3 +1,6 @@
+# Exports, seeds and scratch output can hold personal data. Keep only the generated types.
+.cloudflare/*
+!.cloudflare/types/
 node_modules/
 .wrangler/
 .dev.vars

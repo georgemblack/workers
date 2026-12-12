@@ -1,8 +1,8 @@
 # brain2
 
-Personal Cloudflare Worker: a chat-driven organizer for tasks, people, and later other areas of life. It is a ground-up rebuild of `../brain`. All work for brain2 stays in this directory.
+Personal Cloudflare Worker: a chat-driven organizer for tasks, people, and later other areas of life. It is a ground-up rebuild of `brain`, which was deleted on 2026-12-12. All work for brain2 stays in this directory.
 
-**Status: plans 01–06 done; plan 07 Part A (migration tooling) done.** Parts B–D (rehearsal with the real export, cutover, retiring brain) need George at the keyboard. The plans in `plans/` are executed in order; see `README.md`. If you were given one plan, read these first, in this order:
+**Status: plans 01–06 done; plan 07 Part A (migration tooling) done.** brain was deleted on 2026-12-12 without a migration, so plan 07 Parts B–D no longer apply. The plans in `plans/` are executed in order; see `README.md`. If you were given one plan, read these first, in this order:
 
 1. This file.
 2. `plans/00-architecture.md` (the design and why).
@@ -14,7 +14,7 @@ Personal Cloudflare Worker: a chat-driven organizer for tasks, people, and later
 These are not negotiable without asking George.
 
 - **This repository is public.** Never commit real personal data: no names, places, dates or task text from the live system, in code, tests, fixtures, plans, comments or commit messages. Exports, seed files and scratch output go in `brain2/.cloudflare/`, which is gitignored. Fixtures use the fictional cast in `plans/contracts.md` ("Fixtures").
-- **Do not touch `../brain`.** It is the live system and the rollback. Read it freely; copy from it; never edit, deploy or query its production data unless plan 07 says so and George is present.
+- **`brain` no longer exists.** Its Worker, data and Vectorize index are deleted. When a plan refers to `../brain`, read that code in the git history before commit that deleted it.
 - **All data changes go through the chat agent.** The dashboard is read-only. Do not add edit, delete or complete endpoints.
 - **Pi owns durable message processing.** Do not replace it with request-scoped `waitUntil` work.
 - **Every write is one SQLite transaction** that validates, writes, audits, updates search and bumps the revision. Writes are replay-idempotent (by mutation ID) and version-checked.
@@ -62,7 +62,7 @@ brain2/
 
 ## Conventions
 
-- TypeScript, strict. Same formatting and test tooling as `../brain` (Vite+ for formatting, linting and Vitest tests, Node's built-in SQLite for store tests, Miniflare for integration).
+- TypeScript, strict. Tooling: Vite+ for formatting, linting and Vitest tests, Node's built-in SQLite for store tests, Miniflare for integration.
 - Code comments: few, plain language, written for someone new to the codebase who knows what the project is for.
 - When a plan says "port from brain", copy the named file and change only what the plan lists. Keep the behaviour the brain tests check.
 - Commit only when George asks. Work is committed and pushed directly to `master`, not to branches or PRs.
