@@ -29,7 +29,7 @@
     "@cloudflare/workers-types": "latest",
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^26.6.6",
-    "cf": "1.0.0-rc.2",
+    "cf": "1.1.0",
     "esbuild": "0.28.2",
     "miniflare": "5.20261118.0-beta",
     "oxlint": "1.95.0",
@@ -42,12 +42,12 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "11.24.0",
+      "version": "12.29.0",
       "onFail": "download"
     },
     "runtime": {
       "name": "node",
-      "version": "26.13.1",
+      "version": "26.15.0",
       "onFail": "download"
     }
   }

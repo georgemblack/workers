@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@cloudflare/kumo": "^2.19.0",
-    "@cloudflare/vite-plugin": "2.0.0-rc.2",
+    "@cloudflare/vite-plugin": "2.0.3",
     "@tailwindcss/vite": "^4.2.2",
     "@tanstack/react-devtools": "^0.10.10",
     "@tanstack/react-router": "^1.170.31",
@@ -31,19 +31,19 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.0.1",
-    "cf": "1.0.0-rc.2",
+    "cf": "1.1.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
     "vite-plus": "1.8.0"
   },
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "11.24.0",
+      "version": "12.29.0",
       "onFail": "download"
     },
     "runtime": {
       "name": "node",
-      "version": "26.13.1",
+      "version": "26.15.0",
       "onFail": "download"
     }
   },

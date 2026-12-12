@@ -42,12 +42,12 @@ Every worker pins the same pnpm and Node versions in two places:
 
   ```json
   "devEngines": {
-    "packageManager": { "name": "pnpm", "version": "11.24.0", "onFail": "download" },
-    "runtime": { "name": "node", "version": "26.13.1", "onFail": "download" }
+    "packageManager": { "name": "pnpm", "version": "12.29.0", "onFail": "download" },
+    "runtime": { "name": "node", "version": "26.15.0", "onFail": "download" }
   }
   ```
 
-* `.node-version`, containing just `26.13.1`, for version managers and Cloudflare Workers Builds (which doesn't read the Node version from `devEngines`).
+* `.node-version`, containing just `26.15.0`, for version managers and Cloudflare Workers Builds (which doesn't read the Node version from `devEngines`).
 
 When creating a new worker, copy this setup. When upgrading pnpm or Node, update every worker at once and run `pnpm install` in each to refresh its lockfile.
 

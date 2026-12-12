@@ -18,7 +18,7 @@
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.2.0",
     "@types/node": "^25.6.0",
-    "cf": "1.0.0-rc.2",
+    "cf": "1.1.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
     "vite-plus": "1.8.0",
     "wrangler": "^4.165.0"
@@ -26,12 +26,12 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "11.24.0",
+      "version": "12.29.0",
       "onFail": "download"
     },
     "runtime": {
       "name": "node",
-      "version": "26.13.1",
+      "version": "26.15.0",
       "onFail": "download"
     }
   }
