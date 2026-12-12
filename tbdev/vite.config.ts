@@ -1,12 +1,15 @@
 import cloudflare from "@cloudflare/oxlint-config/vite-plus";
+import { cloudflare as cloudflarePlugin } from "@cloudflare/vite-plugin";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
-  fmt: { ignorePatterns: ["worker-configuration.d.ts"] },
+  // Builds the worker from cloudflare.config.ts.
+  plugins: [cloudflarePlugin()],
+  fmt: { ignorePatterns: [".cloudflare/**"] },
   lint: {
     extends: [cloudflare],
     env: cloudflare.env,
-    ignorePatterns: [...cloudflare.ignorePatterns, "worker-configuration.d.ts"],
+    ignorePatterns: [...cloudflare.ignorePatterns, ".cloudflare/**"],
     jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
     rules: { "vite-plus/prefer-vite-plus-imports": "error" },
     // Workers log through the console, which Cloudflare collects as Workers Logs.

@@ -11,7 +11,7 @@ function errorMessage(err: unknown): string {
 }
 
 // Tapping a notification opens /open/<token>, which moves that email back to the inbox.
-async function handleOpen(env: CloudflareBindings, token: string): Promise<Response> {
+async function handleOpen(env: Env, token: string): Promise<Response> {
   const emailId = await getOpenToken(env, token);
   if (!emailId) {
     return new Response("Not found", { status: 404 });
@@ -24,7 +24,7 @@ async function handleOpen(env: CloudflareBindings, token: string): Promise<Respo
 }
 
 export default {
-  async fetch(req: Request, env: CloudflareBindings): Promise<Response> {
+  async fetch(req: Request, env: Env): Promise<Response> {
     const match = new URL(req.url).pathname.match(/^\/open\/([^/]+)$/);
     if (req.method !== "GET" || !match) {
       return new Response("Not found", { status: 404 });
@@ -38,7 +38,7 @@ export default {
     }
   },
 
-  async scheduled(_event: ScheduledController, env: CloudflareBindings): Promise<void> {
+  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
     try {
       await processInbox(env);
     } catch (error) {
@@ -47,4 +47,4 @@ export default {
       throw error;
     }
   },
-} satisfies ExportedHandler<CloudflareBindings>;
+} satisfies ExportedHandler<Env>;

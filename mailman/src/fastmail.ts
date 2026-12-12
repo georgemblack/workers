@@ -51,7 +51,7 @@ type MethodResponses<Results extends Array<unknown>> = {
   [K in keyof Results]: [name: string, result: Results[K], callId: string];
 };
 
-function headers(env: CloudflareBindings) {
+function headers(env: Env) {
   return {
     "Content-Type": "application/json",
     Authorization: `Bearer ${env.FASTMAIL_API_KEY}`,
@@ -61,7 +61,7 @@ function headers(env: CloudflareBindings) {
 // Sends a batch of JMAP method calls and returns each call's response, in order.
 // `Results` lists the result shape expected from each call.
 async function call<Results extends Array<unknown>>(
-  env: CloudflareBindings,
+  env: Env,
   config: Pick<FastmailConfig, "apiUrl">,
   methodCalls: Array<[string, { [key: string]: Json }]>,
 ): Promise<MethodResponses<Results>> {
@@ -81,7 +81,7 @@ async function call<Results extends Array<unknown>>(
 }
 
 // Returns the account and mailbox IDs, from the cache when possible.
-export async function getConfig(env: CloudflareBindings): Promise<FastmailConfig> {
+export async function getConfig(env: Env): Promise<FastmailConfig> {
   const cached = await getCachedConfig<FastmailConfig>(env);
   if (cached) {
     return cached;
@@ -94,7 +94,7 @@ export async function getConfig(env: CloudflareBindings): Promise<FastmailConfig
 // Forces the IDs to be looked up again next time, e.g. after a request fails because one went stale.
 export const forgetConfig = clearCachedConfig;
 
-async function discoverConfig(env: CloudflareBindings): Promise<FastmailConfig> {
+async function discoverConfig(env: Env): Promise<FastmailConfig> {
   const res = await fetch(SESSION_URL, { headers: headers(env) });
   if (!res.ok) {
     throw new Error(`Session discovery failed: ${res.status}`);
@@ -129,7 +129,7 @@ async function discoverConfig(env: CloudflareBindings): Promise<FastmailConfig> 
 }
 
 export async function getUnreadInboxEmails(
-  env: CloudflareBindings,
+  env: Env,
   config: FastmailConfig,
 ): Promise<Array<Email>> {
   const [, [, { list }]] = await call<[unknown, EmailGetResult]>(env, config, [
@@ -164,7 +164,7 @@ export async function getUnreadInboxEmails(
 }
 
 export async function moveAndMarkRead(
-  env: CloudflareBindings,
+  env: Env,
   config: FastmailConfig,
   emailId: string,
   mailbox: Mailbox | "inbox",

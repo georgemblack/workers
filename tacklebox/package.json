@@ -2,16 +2,17 @@
   "name": "tacklebox",
   "type": "module",
   "scripts": {
-    "deploy": "wrangler deploy",
-    "dryrun": "wrangler deploy --dry-run",
+    "dev": "cf dev",
+    "deploy": "cf deploy ./public",
+    "dryrun": "cf deploy ./public --dry-run",
     "check": "vp check",
-    "typegen": "wrangler types"
+    "typegen": "cf workers types"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.2.0",
+    "cf": "1.1.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "vite-plus": "1.8.0",
-    "wrangler": "^4.87.0"
+    "vite-plus": "1.8.0"
   },
   "devEngines": {
     "packageManager": {

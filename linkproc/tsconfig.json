@@ -4,7 +4,7 @@
     "target": "ES2022",
     "module": "ESNext",
     "lib": ["ES2022"],
-    "types": ["./worker-configuration.d.ts", "node"],
+    "types": ["./.cloudflare/types/index.d.ts", "node"],
 
     /* Bundler mode */
     "moduleResolution": "bundler",

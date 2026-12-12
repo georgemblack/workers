@@ -4,11 +4,7 @@ const OPEN_URL_BASE = "https://mailman.george.black/open/";
 
 // Sends a push notification whose link moves the email back to the inbox when tapped.
 // Throws if the webhook rejects it.
-export async function sendNotification(
-  env: CloudflareBindings,
-  emailId: string,
-  message: string,
-): Promise<void> {
+export async function sendNotification(env: Env, emailId: string, message: string): Promise<void> {
   const token = await createOpenToken(env, emailId);
   const res = await fetch(env.NOTIFICATION_WEBHOOK_URL, {
     method: "POST",

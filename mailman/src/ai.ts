@@ -26,7 +26,7 @@ type Classification = {
 };
 
 // Asks Clef one yes/no question per category and returns every category that matched.
-export async function classify(env: CloudflareBindings, email: Email): Promise<Classification> {
+export async function classify(env: Env, email: Email): Promise<Classification> {
   const categories = CATEGORY_NAMES;
 
   const { answers } = await env.AI.run(CLASSIFY_MODEL, {
@@ -53,7 +53,7 @@ export async function classify(env: CloudflareBindings, email: Email): Promise<C
 }
 
 // Writes a one-sentence summary for a push notification.
-export async function summarize(env: CloudflareBindings, email: Email): Promise<string> {
+export async function summarize(env: Env, email: Email): Promise<string> {
   const response = await env.AI.run(SUMMARY_MODEL, {
     instructions:
       "Summarize the email as a single short sentence suitable for an iOS push notification. Respond with only the sentence: no quotes, no emoji, no preamble. For bank/credit card transactions include the card name, amount, and merchant. For orders and shipping include the order status and item(s). For bills include the amount and due date. For travel include the trip and date.",

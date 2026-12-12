@@ -16,10 +16,7 @@ const openKey = (token: string) => `open:${token}`;
 const CONFIG_KEY = "cache:config";
 
 // Returns the IDs from the list that were already processed on an earlier run.
-export async function getSeen(
-  env: CloudflareBindings,
-  emailIds: Array<string>,
-): Promise<Set<string>> {
+export async function getSeen(env: Env, emailIds: Array<string>): Promise<Set<string>> {
   const seen = new Set<string>();
   for (let i = 0; i < emailIds.length; i += BULK_GET_LIMIT) {
     const batch = emailIds.slice(i, i + BULK_GET_LIMIT);
@@ -33,33 +30,33 @@ export async function getSeen(
   return seen;
 }
 
-export async function markSeen(env: CloudflareBindings, emailId: string): Promise<void> {
+export async function markSeen(env: Env, emailId: string): Promise<void> {
   await env.STATE.put(seenKey(emailId), "1", { expirationTtl: SEEN_TTL_SECONDS });
 }
 
 // Creates a short-lived token that points at an email, for use in a notification link.
-export async function createOpenToken(env: CloudflareBindings, emailId: string): Promise<string> {
+export async function createOpenToken(env: Env, emailId: string): Promise<string> {
   const token = crypto.randomUUID();
   await env.STATE.put(openKey(token), emailId, { expirationTtl: OPEN_TTL_SECONDS });
   return token;
 }
 
-export async function getOpenToken(env: CloudflareBindings, token: string): Promise<string | null> {
+export async function getOpenToken(env: Env, token: string): Promise<string | null> {
   return env.STATE.get(openKey(token));
 }
 
-export async function deleteOpenToken(env: CloudflareBindings, token: string): Promise<void> {
+export async function deleteOpenToken(env: Env, token: string): Promise<void> {
   await env.STATE.delete(openKey(token));
 }
 
-export async function getCachedConfig<T>(env: CloudflareBindings): Promise<T | null> {
+export async function getCachedConfig<T>(env: Env): Promise<T | null> {
   return env.STATE.get<T>(CONFIG_KEY, "json");
 }
 
-export async function setCachedConfig(env: CloudflareBindings, config: unknown): Promise<void> {
+export async function setCachedConfig(env: Env, config: unknown): Promise<void> {
   await env.STATE.put(CONFIG_KEY, JSON.stringify(config), { expirationTtl: CONFIG_TTL_SECONDS });
 }
 
-export async function clearCachedConfig(env: CloudflareBindings): Promise<void> {
+export async function clearCachedConfig(env: Env): Promise<void> {
   await env.STATE.delete(CONFIG_KEY);
 }

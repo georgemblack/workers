@@ -3,17 +3,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "deploy": "wrangler deploy",
-    "dryrun": "wrangler deploy --dry-run",
-    "typegen": "wrangler types",
-    "check": "vp check"
+    "dev": "cf dev",
+    "deploy": "cf deploy",
+    "dryrun": "cf deploy --dry-run",
+    "check": "vp check",
+    "typegen": "cf workers types"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.2.0",
+    "@cloudflare/vite-plugin": "2.0.3",
     "@types/node": "^25.6.0",
+    "cf": "1.1.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "vite-plus": "1.8.0",
-    "wrangler": "^4.83.0"
+    "vite-plus": "1.8.0"
   },
   "devEngines": {
     "packageManager": {

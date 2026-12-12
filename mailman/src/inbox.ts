@@ -21,7 +21,7 @@ type EmailLog = {
 };
 
 // Sorts every unread inbox email that hasn't been handled on an earlier run.
-export async function processInbox(env: CloudflareBindings): Promise<void> {
+export async function processInbox(env: Env): Promise<void> {
   const config = await getConfig(env);
   const emails = await getUnreadInboxEmails(env, config).catch(async (error: unknown) => {
     await forgetConfig(env);
@@ -49,7 +49,7 @@ export async function processInbox(env: CloudflareBindings): Promise<void> {
 }
 
 async function processEmail(
-  env: CloudflareBindings,
+  env: Env,
   config: FastmailConfig,
   email: Email,
   log: EmailLog,
