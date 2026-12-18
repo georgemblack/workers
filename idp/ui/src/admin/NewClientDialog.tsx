@@ -132,7 +132,9 @@ function NewClientForm({
   }
 
   if (created) {
-    return <CreatedClientDetails kind={kind} client={created} onDone={onDone} />;
+    return (
+      <CreatedClientDetails kind={kind} client={created} signingAlg={signingAlg} onDone={onDone} />
+    );
   }
 
   return (
@@ -209,13 +211,18 @@ function NewClientForm({
 function CreatedClientDetails({
   kind,
   client,
+  signingAlg,
   onDone,
 }: {
   kind: Kind;
   client: CreatedClient;
+  signingAlg: string | null;
   onDone: () => void;
 }) {
   const origin = location.origin;
+  // The default JWKS leaves out ML-DSA keys, so ML-DSA apps need the full one.
+  const isMldsa = signingAlg === "ML-DSA-44";
+  const jwksUrl = `${origin}/.well-known/${isMldsa ? "jwks-all" : "jwks"}.json`;
   const values: Array<[string, string]> = [["Client ID", client.client_id]];
   if (client.client_secret) {
     values.push(["Client secret", client.client_secret]);
@@ -224,13 +231,16 @@ function CreatedClientDetails({
     values.push(
       ["Auth URL", `${origin}/authorize`],
       ["Token URL", `${origin}/token`],
-      ["Certificate URL", `${origin}/.well-known/jwks.json`],
+      ["Certificate URL", jwksUrl],
     );
   } else {
     values.push(
       ["Issuer", origin],
       ["Discovery URL", `${origin}/.well-known/openid-configuration`],
     );
+    if (isMldsa) {
+      values.push(["JWKS URL", jwksUrl]);
+    }
   }
 
   return (

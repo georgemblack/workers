@@ -55,7 +55,12 @@ Each client's tokens are signed with one algorithm:
 - **ES256**, the default. Every OIDC library supports it.
 - **ML-DSA-44**, post-quantum ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)). Few OIDC libraries support it yet, so check the app's library before switching it. Tokens are about 3.5 KB, so an app that keeps them in a cookie may break.
 
-Pick one per client in the admin page; clients left on "Default" use ES256. Both public keys are always published at `/.well-known/jwks.json`, and apps find the right one by the `kid` in each token's header. Switching a client is safe both ways: tokens it already has keep working until they expire.
+Pick one per client in the admin page; clients left on "Default" use ES256. Apps find the right key by the `kid` in each token's header. There are two key sets:
+
+- `/.well-known/jwks.json` has only the ES256 keys. The discovery document points here. Some apps (like Tailscale) reject a whole key set that has a key type they don't know, such as ML-DSA's `AKP`, so ML-DSA keys stay out of it. The discovery document also leaves ML-DSA-44 out of `id_token_signing_alg_values_supported`.
+- `/.well-known/jwks-all.json` has all keys, also ML-DSA. An app set to ML-DSA-44 must be given this URL as its JWKS URL, because discovery won't lead it there.
+
+Switching a client is safe both ways: tokens it already has keep working until they expire.
 
 ML-DSA needs the `webcrypto_modern_algorithms` compatibility flag, set in `cloudflare.config.ts`.
 

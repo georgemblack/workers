@@ -114,7 +114,7 @@ export function SigningAlgSelect({
   return (
     <Select
       label="Token signing algorithm"
-      description="Only switch an app to ML-DSA once its OIDC library supports it."
+      description="Only switch an app to ML-DSA once its OIDC library supports it. The app must use the full JWKS URL, /.well-known/jwks-all.json."
       className="w-full"
       value={value ?? DEFAULT_ALG_VALUE}
       onValueChange={(next) => onChange(!next || next === DEFAULT_ALG_VALUE ? null : next)}

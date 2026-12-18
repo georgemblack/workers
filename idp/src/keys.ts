@@ -16,11 +16,16 @@ export const SIGNING_ALGS = ["ES256", "ML-DSA-44"] as const;
 export type SigningAlg = (typeof SIGNING_ALGS)[number];
 export const DEFAULT_SIGNING_ALG: SigningAlg = "ES256";
 
-// Algorithms left out of the public JWKS and discovery document for now. Some
-// clients (like Tailscale) reject the whole JWKS when it has a key type they
-// don't know, such as ML-DSA's "AKP". These keys can still sign and verify
-// tokens here; clients just can't see them. Empty this list to publish them.
-const HIDDEN_ALGS: ReadonlySet<SigningAlg> = new Set(["ML-DSA-44"]);
+// Algorithms with a key type that some clients can't read, such as ML-DSA's
+// "AKP". Some clients (like Tailscale) reject the whole JWKS when it has a key
+// type they don't know. So the default JWKS and the discovery document leave
+// these out, and only the full JWKS has them. A client set to one of these
+// algorithms must use the full JWKS URL.
+const NEW_KEY_ALGS: ReadonlySet<SigningAlg> = new Set(["ML-DSA-44"]);
+
+// Where the two key sets are published, relative to the issuer.
+export const JWKS_PATH = "/.well-known/jwks.json";
+export const FULL_JWKS_PATH = "/.well-known/jwks-all.json";
 
 export function isSigningAlg(value: unknown): value is SigningAlg {
   return SIGNING_ALGS.some((alg) => alg === value);
@@ -35,7 +40,7 @@ export interface SigningKey {
   alg: SigningAlg;
   status: KeyStatus;
   privateKey: CryptoKey;
-  // What's published at /.well-known/jwks.json. Never has private fields.
+  // What's published in the JWKS. Never has private fields.
   publicJwk: JWK;
 }
 
@@ -85,19 +90,22 @@ export class Keyring {
     );
   }
 
+  // All public keys. Published at FULL_JWKS_PATH.
   publicJwks(): JSONWebKeySet {
     return { keys: this.#keys.map((key) => key.publicJwk) };
   }
 
-  // What clients see: the JWKS and algorithms, minus HIDDEN_ALGS.
-  publishedJwks(): JSONWebKeySet {
+  // The public keys that all clients can read, without NEW_KEY_ALGS.
+  // Published at JWKS_PATH, which the discovery document points to.
+  compatibleJwks(): JSONWebKeySet {
     return {
-      keys: this.#keys.filter((key) => !HIDDEN_ALGS.has(key.alg)).map((key) => key.publicJwk),
+      keys: this.#keys.filter((key) => !NEW_KEY_ALGS.has(key.alg)).map((key) => key.publicJwk),
     };
   }
 
-  publishedSigningAlgs(): Array<SigningAlg> {
-    return this.signingAlgs().filter((alg) => !HIDDEN_ALGS.has(alg));
+  // The signing algorithms for the discovery document, without NEW_KEY_ALGS.
+  compatibleSigningAlgs(): Array<SigningAlg> {
+    return this.signingAlgs().filter((alg) => !NEW_KEY_ALGS.has(alg));
   }
 
   signer(alg: SigningAlg): SigningKey {

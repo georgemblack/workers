@@ -11,7 +11,7 @@ import {
   putRefreshToken,
 } from "../storage";
 import type { AuthCodeRecord, Client } from "../storage";
-import { DEFAULT_SIGNING_ALG, isSigningAlg, loadKeyring } from "../keys";
+import { DEFAULT_SIGNING_ALG, FULL_JWKS_PATH, JWKS_PATH, isSigningAlg, loadKeyring } from "../keys";
 import type { SigningAlg } from "../keys";
 import {
   clearTxCookie,
@@ -51,13 +51,13 @@ oidc.get("/.well-known/openid-configuration", async (c) => {
     authorization_endpoint: `${ISSUER}/authorize`,
     token_endpoint: `${ISSUER}/token`,
     userinfo_endpoint: `${ISSUER}/userinfo`,
-    jwks_uri: `${ISSUER}/.well-known/jwks.json`,
+    jwks_uri: `${ISSUER}${JWKS_PATH}`,
     end_session_endpoint: `${ISSUER}/logout`,
     response_types_supported: ["code"],
     response_modes_supported: ["query"],
     grant_types_supported: ["authorization_code", "refresh_token"],
     subject_types_supported: ["public"],
-    id_token_signing_alg_values_supported: keyring.publishedSigningAlgs(),
+    id_token_signing_alg_values_supported: keyring.compatibleSigningAlgs(),
     scopes_supported: ["openid", "profile", "email", "groups", "offline_access"],
     token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
     code_challenge_methods_supported: ["S256"],
@@ -85,9 +85,16 @@ oidc.get("/.well-known/openid-configuration", async (c) => {
   });
 });
 
-oidc.get("/.well-known/jwks.json", async (c) => {
+// The keys that all clients can read. The discovery document points here.
+oidc.get(JWKS_PATH, async (c) => {
   const keyring = await loadKeyring(c.env);
-  return c.json(keyring.publishedJwks());
+  return c.json(keyring.compatibleJwks());
+});
+
+// All keys, also ML-DSA. Give this URL to clients set to ML-DSA-44.
+oidc.get(FULL_JWKS_PATH, async (c) => {
+  const keyring = await loadKeyring(c.env);
+  return c.json(keyring.publicJwks());
 });
 
 oidc.get("/authorize", async (c) => {
