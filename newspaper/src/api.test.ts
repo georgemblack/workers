@@ -1,0 +1,99 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import worker from "./index";
+import { testDb } from "./test-db";
+
+const FEED = `<rss><channel><title>Example Blog</title><item><title>Hi</title></item></channel></rss>`;
+const PAGE = `<html><head><link rel="alternate" type="application/atom+xml" href="/atom.xml"></head></html>`;
+
+let env: Cloudflare.Env;
+
+function call(
+  path: string,
+  init?: RequestInit,
+  overrides: Record<string, string | undefined> = {},
+) {
+  const request = new Request(`https://newspaper.example${path}`, init);
+  return worker.fetch(request, { ...env, ...overrides });
+}
+
+function post(url: string) {
+  return call("/api/feeds", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ url }),
+  });
+}
+
+beforeEach(() => {
+  // The tests use only the bindings the API reads.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, quality/no-chained-type-assertions
+  env = { DB: testDb(), LOCAL_DEV: "true" } as unknown as Cloudflare.Env;
+  vi.stubGlobal("fetch", (input: string) => {
+    const bodies = new Map(
+      Object.entries({
+        "https://blog.example/feed.xml": FEED,
+        "https://site.example/": PAGE,
+        "https://site.example/atom.xml": `<feed xmlns="http://www.w3.org/2005/Atom"><title>Site</title></feed>`,
+      }),
+    );
+    return Promise.resolve(
+      bodies.has(input)
+        ? new Response(bodies.get(input))
+        : new Response("missing", { status: 404 }),
+    );
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("feeds API", () => {
+  it("adds, lists and removes feeds", async () => {
+    const added = await post("https://blog.example/feed.xml");
+    expect(added.status).toBe(201);
+    expect(await added.json()).toMatchObject({ feed: { id: 1, title: "Example Blog" } });
+
+    // A website without a scheme: the worker finds the feed the page links to.
+    const discovered = await post("site.example");
+    expect(await discovered.json()).toMatchObject({
+      feed: { url: "https://site.example/atom.xml", title: "Site" },
+    });
+
+    const list = await call("/api/feeds");
+    const body: unknown = await list.json();
+    expect(body).toMatchObject({ feeds: [{ title: "Example Blog" }, { title: "Site" }] });
+
+    expect((await call("/api/feeds/1", { method: "DELETE" })).status).toBe(200);
+    expect((await call("/api/feeds/1", { method: "DELETE" })).status).toBe(404);
+  });
+
+  it("refuses duplicates and things that aren't feeds", async () => {
+    await post("https://blog.example/feed.xml");
+    const duplicate = await post("https://blog.example/feed.xml");
+    expect(duplicate.status).toBe(409);
+    expect(await duplicate.json()).toEqual({ error: 'You already have "Example Blog".' });
+
+    const missing = await post("https://nothing.example/");
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toEqual({ error: "Couldn't load that URL (HTTP 404)." });
+  });
+});
+
+describe("Access check", () => {
+  it("refuses requests until the Access app exists", async () => {
+    const response = await call("/api/feeds", undefined, { LOCAL_DEV: undefined });
+    expect(response.status).toBe(503);
+  });
+
+  it("refuses requests without a valid Access token", async () => {
+    const overrides = { LOCAL_DEV: undefined, ACCESS_AUD: "aud" };
+    expect((await call("/api/feeds", undefined, overrides)).status).toBe(403);
+    const forged = await call(
+      "/api/feeds",
+      { headers: { "cf-access-jwt-assertion": "not.a.jwt" } },
+      overrides,
+    );
+    expect(forged.status).toBe(403);
+  });
+});

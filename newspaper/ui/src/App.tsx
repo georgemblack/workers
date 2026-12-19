@@ -1,0 +1,213 @@
+// The whole UI: a field to add a feed, and the list of feeds.
+
+import {
+  Banner,
+  Button,
+  Dialog,
+  Empty,
+  Input,
+  LayerCard,
+  Loader,
+  Text,
+  createKumoToastManager,
+} from "@cloudflare/kumo";
+import { NewspaperIcon, PlusIcon, RssIcon, TrashIcon } from "@phosphor-icons/react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import type { Feed } from "../../src/shared/api";
+import { api, keys } from "./api";
+
+export const toasts = createKumoToastManager();
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function hostOf(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname.replace(/^www\./, "") + (parsed.pathname === "/" ? "" : parsed.pathname);
+  } catch {
+    return url;
+  }
+}
+
+export function App() {
+  const feeds = useQuery({ queryKey: keys.feeds, queryFn: api.feeds });
+
+  return (
+    <main className="mx-auto grid max-w-xl grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]">
+      <AddFeed />
+      {feeds.error ? (
+        <Banner variant="error" description={errorMessage(feeds.error)} />
+      ) : !feeds.data ? (
+        <div className="flex justify-center py-16">
+          <Loader size={24} />
+        </div>
+      ) : (
+        <FeedList feeds={feeds.data.feeds} />
+      )}
+    </main>
+  );
+}
+
+function AddFeed() {
+  const queryClient = useQueryClient();
+  const [url, setUrl] = useState("");
+  const add = useMutation({
+    mutationFn: api.addFeed,
+    onSuccess: ({ feed }) => {
+      setUrl("");
+      toasts.add({ title: "Feed added", description: feed.title, variant: "success" });
+      void queryClient.invalidateQueries({ queryKey: keys.feeds });
+    },
+    onError: (error) => {
+      toasts.add({
+        title: "Couldn't add that feed",
+        description: errorMessage(error),
+        variant: "error",
+      });
+    },
+  });
+
+  return (
+    <LayerCard>
+      <LayerCard.Secondary className="flex min-h-10 items-center gap-2">
+        <NewspaperIcon size={18} />
+        <span className="font-medium">Newspaper</span>
+        <Text variant="secondary" size="sm">
+          · Sent to your Kindle at 5 PM
+        </Text>
+      </LayerCard.Secondary>
+      <LayerCard.Primary>
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (url.trim()) {
+              add.mutate(url.trim());
+            }
+          }}
+        >
+          <div className="min-w-0 flex-1">
+            <Input
+              label="Add a feed"
+              type="url"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className="w-full"
+              placeholder="Feed or website URL"
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+              disabled={add.isPending}
+            />
+          </div>
+          <Button
+            type="submit"
+            variant="primary"
+            icon={PlusIcon}
+            loading={add.isPending}
+            disabled={!url.trim()}
+          >
+            Add
+          </Button>
+        </form>
+      </LayerCard.Primary>
+    </LayerCard>
+  );
+}
+
+function FeedList({ feeds }: { feeds: Array<Feed> }) {
+  const [deleting, setDeleting] = useState<Feed | null>(null);
+
+  if (feeds.length === 0) {
+    return (
+      <Empty
+        icon={<RssIcon size={32} />}
+        title="No feeds yet"
+        description="Add an RSS or Atom feed, or a website that has one. Each evening, new articles from the last day go to your Kindle as one book."
+      />
+    );
+  }
+
+  return (
+    <>
+      <LayerCard>
+        <LayerCard.Secondary className="flex min-h-10 items-center justify-between">
+          <span className="font-medium">Feeds</span>
+          <Text variant="secondary" size="sm">
+            {feeds.length}
+          </Text>
+        </LayerCard.Secondary>
+        <LayerCard.Primary className="p-0">
+          <ul className="divide-y divide-kumo-line">
+            {feeds.map((feed) => (
+              <li key={feed.id} className="flex items-center gap-3 py-2.5 pr-2 pl-4">
+                <RssIcon size={18} className="shrink-0 text-kumo-subtle" />
+                <div className="grid min-w-0 flex-1">
+                  <span className="truncate font-medium">{feed.title}</span>
+                  <a
+                    href={feed.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="truncate text-sm text-kumo-subtle"
+                  >
+                    {hostOf(feed.url)}
+                  </a>
+                </div>
+                <Button
+                  variant="ghost"
+                  shape="square"
+                  aria-label={`Remove ${feed.title}`}
+                  onClick={() => setDeleting(feed)}
+                >
+                  <TrashIcon size={18} />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </LayerCard.Primary>
+      </LayerCard>
+      <DeleteDialog feed={deleting} onClose={() => setDeleting(null)} />
+    </>
+  );
+}
+
+function DeleteDialog({ feed, onClose }: { feed: Feed | null; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const remove = useMutation({
+    mutationFn: api.deleteFeed,
+    onSuccess: () => {
+      onClose();
+      void queryClient.invalidateQueries({ queryKey: keys.feeds });
+    },
+    onError: (error) => {
+      toasts.add({ title: "That didn't work", description: errorMessage(error), variant: "error" });
+    },
+  });
+
+  return (
+    <Dialog.Root open={feed !== null} onOpenChange={(next) => !next && onClose()}>
+      <Dialog className="grid gap-4 px-6 py-5">
+        <div className="grid gap-1.5">
+          <Dialog.Title className="text-base font-semibold">Remove feed?</Dialog.Title>
+          <Dialog.Description className="text-kumo-subtle">
+            {feed?.title} will no longer be in the newspaper.
+          </Dialog.Description>
+        </div>
+        <div className="flex justify-end gap-2">
+          <Dialog.Close render={(props) => <Button {...props}>Cancel</Button>} />
+          <Button
+            variant="destructive"
+            loading={remove.isPending}
+            onClick={() => feed && remove.mutate(feed.id)}
+          >
+            Remove
+          </Button>
+        </div>
+      </Dialog>
+    </Dialog.Root>
+  );
+}

@@ -1,0 +1,17 @@
+@source "../../node_modules/@cloudflare/kumo/dist/**/*.{js,jsx,ts,tsx}";
+@import "@cloudflare/kumo/styles/tailwind";
+@import "tailwindcss";
+
+body {
+  @apply bg-kumo-canvas text-base text-kumo-default;
+}
+
+/* iPhone Safari zooms in on any text field smaller than 16px when it's
+   tapped. Kumo's fields are smaller, so use 16px on touch screens. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}

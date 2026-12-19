@@ -13,10 +13,11 @@ This project is a monorepo containing personal Cloudflare workers. Each top-leve
 * `blackmarket`: Allowance economy for the kids (paychecks, taxes, chores and a pretend stock market), with a React admin UI
 * `brain2`: Chat-driven organizer for tasks, people and other areas of life, with Workers AI
 * `idp`: Personal identity provider at idp.george.black: passkey sign-in that other apps trust
+* `newspaper`: Emails a daily EPUB of new RSS articles to my Kindle, with a React UI to manage the feeds
 * `tbdev`: Test worker that uses many bindings and writes example logs, traces and errors for the dashboard
 * `pds`: Single-user AT Protocol Personal Data Server. It stays on wrangler and can use different Node and pnpm versions. Leave it out of repo-wide changes unless asked
 
-Some projects (`blackmarket`, `brain2` and `didwatch`) have their own `AGENTS.md` with more instructions. Read it before you change that project.
+Some projects (`blackmarket`, `brain2`, `didwatch` and `newspaper`) have their own `AGENTS.md` with more instructions. Read it before you change that project.
 
 ## Commands
 
