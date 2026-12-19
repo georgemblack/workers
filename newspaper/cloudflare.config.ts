@@ -33,14 +33,14 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       // The "Newspaper" Access app's audience (AUD) tag. Not a secret.
       ACCESS_AUD: bindings.text("0311ed1cdeabf5884659e99aae6bf9584cc97c6904805ec4d4f652ce72b4e441"),
-      EMAIL: bindings.sendEmail(),
+      // Can send only from the newspaper's own address.
+      EMAIL: bindings.sendEmail({ allowedSenderAddresses: ["automations@georgeblack.dev"] }),
       // The address the newspaper comes from. It must be on a domain onboarded
       // to Email Sending, and on the Kindle's approved sender list.
-      SENDER_EMAIL: bindings.text("newspaper@georgeblack.dev"),
+      SENDER_EMAIL: bindings.text("automations@georgeblack.dev"),
       // "true" sends the email. Any other value only builds the EPUB and logs
-      // what it would send. Keep it off until georgeblack.dev is onboarded to
-      // Email Sending.
-      SEND_ENABLED: bindings.text("false"),
+      // what it would send.
+      SEND_ENABLED: bindings.text("true"),
       KINDLE_EMAIL: bindings.secret(),
     },
   },
