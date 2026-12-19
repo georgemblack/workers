@@ -11,7 +11,13 @@ import {
   Text,
   createKumoToastManager,
 } from "@cloudflare/kumo";
-import { NewspaperIcon, PlusIcon, RssIcon, TrashIcon } from "@phosphor-icons/react";
+import {
+  NewspaperIcon,
+  PaperPlaneTiltIcon,
+  PlusIcon,
+  RssIcon,
+  TrashIcon,
+} from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Feed } from "../../src/shared/api";
@@ -78,6 +84,7 @@ function AddFeed() {
         <Text variant="secondary" size="sm">
           · Sent to your Kindle at 5 PM
         </Text>
+        <SendNow />
       </LayerCard.Secondary>
       <LayerCard.Primary>
         <form
@@ -116,6 +123,39 @@ function AddFeed() {
         </form>
       </LayerCard.Primary>
     </LayerCard>
+  );
+}
+
+// Makes and sends a newspaper now, from the last 24 hours of articles.
+function SendNow() {
+  const send = useMutation({
+    mutationFn: api.publish,
+    onSuccess: ({ articles, sent }) => {
+      toasts.add(
+        sent
+          ? {
+              title: "Sent to your Kindle",
+              description: `${articles} ${articles === 1 ? "article" : "articles"}`,
+              variant: "success",
+            }
+          : { title: "Nothing to send", description: "No new articles in the last 24 hours." },
+      );
+    },
+    onError: (error) => {
+      toasts.add({ title: "Couldn't send", description: errorMessage(error), variant: "error" });
+    },
+  });
+
+  return (
+    <Button
+      size="sm"
+      className="ml-auto"
+      icon={PaperPlaneTiltIcon}
+      loading={send.isPending}
+      onClick={() => send.mutate()}
+    >
+      Send now
+    </Button>
   );
 }
 

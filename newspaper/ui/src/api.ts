@@ -40,6 +40,7 @@ async function request<T>(method: string, url: string, data?: unknown): Promise<
 export const api = {
   feeds: () => request<{ feeds: Array<Feed> }>("GET", "/api/feeds"),
   addFeed: (url: string) => request<{ feed: Feed }>("POST", "/api/feeds", { url }),
+  publish: () => request<{ articles: number; sent: boolean }>("POST", "/api/publish"),
   deleteFeed: (id: number) => request<{ ok: true }>("DELETE", `/api/feeds/${id}`),
 };
 

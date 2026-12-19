@@ -6,6 +6,17 @@ const FEED = `<rss><channel><title>Example Blog</title><item><title>Hi</title></
 const PAGE = `<html><head><link rel="alternate" type="application/atom+xml" href="/atom.xml"></head></html>`;
 
 let env: Cloudflare.Env;
+let sendCalls = 0;
+
+// Email Sending fails the way it does for a sender that isn't allowed.
+const fakeEmail = {
+  send: () => {
+    sendCalls++;
+    return Promise.reject(
+      Object.assign(new Error("Sender not allowed"), { code: "E_SENDER_NOT_VERIFIED" }),
+    );
+  },
+};
 
 function call(
   path: string,
@@ -27,7 +38,8 @@ function post(url: string) {
 beforeEach(() => {
   // The tests use only the bindings the API reads.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion, quality/no-chained-type-assertions
-  env = { DB: testDb(), LOCAL_DEV: "true" } as unknown as Cloudflare.Env;
+  env = { DB: testDb(), EMAIL: fakeEmail, LOCAL_DEV: "true" } as unknown as Cloudflare.Env;
+  sendCalls = 0;
   vi.stubGlobal("fetch", (input: string) => {
     const bodies = new Map(
       Object.entries({
@@ -77,6 +89,40 @@ describe("feeds API", () => {
     const missing = await post("https://nothing.example/");
     expect(missing.status).toBe(400);
     expect(await missing.json()).toEqual({ error: "Couldn't load that URL (HTTP 404)." });
+  });
+});
+
+describe("send now", () => {
+  it("says there is nothing to send without new articles", async () => {
+    await post("https://blog.example/feed.xml");
+    const response = await call("/api/publish", { method: "POST" });
+    expect(await response.json()).toEqual({ articles: 0, sent: false });
+  });
+
+  it("shows why sending failed", async () => {
+    const fresh = `<rss><channel><title>Fresh</title><item><title>New</title><pubDate>${new Date().toUTCString()}</pubDate><description>Hi</description></item></channel></rss>`;
+    vi.stubGlobal("fetch", (input: string) =>
+      Promise.resolve(
+        input === "https://fresh.example/feed"
+          ? new Response(fresh)
+          : new Response("", { status: 404 }),
+      ),
+    );
+    await post("https://fresh.example/feed");
+    const response = await call(
+      "/api/publish",
+      { method: "POST" },
+      {
+        SEND_ENABLED: "true",
+        SENDER_EMAIL: "a@example.com",
+        KINDLE_EMAIL: "b@example.com",
+      },
+    );
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({
+      error: "Couldn't send: Sender not allowed (E_SENDER_NOT_VERIFIED)",
+    });
+    expect(sendCalls).toBe(1);
   });
 });
 

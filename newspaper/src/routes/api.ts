@@ -62,8 +62,17 @@ api.delete("/feeds/:id", async (c) => {
   return c.json({ ok: true });
 });
 
-// Makes and sends today's newspaper now, the same as the evening cron job.
-// The UI doesn't use this. It is for testing.
+// Makes and sends a newspaper now, from the last 24 hours of articles, the
+// same as the evening cron job. The UI's "Send now" button uses this.
 api.post("/publish", async (c) => {
-  return c.json(await publish(c.env, Date.now()));
+  try {
+    return c.json(await publish(c.env, Date.now()));
+  } catch (error) {
+    // Show why it failed (for example, an Email Sending error code), so a
+    // failed test send is easy to understand.
+    console.error("publish failed", error);
+    const code = error instanceof Error && "code" in error ? ` (${String(error.code)})` : "";
+    const message = error instanceof Error ? error.message : String(error);
+    return c.json({ error: `Couldn't send: ${message}${code}` }, 502);
+  }
 });

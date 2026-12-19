@@ -42,7 +42,7 @@ cf workers secrets update newspaper KINDLE_EMAIL
 
 ## Sending one now
 
-`POST /api/publish` (behind Access) makes and sends today's newspaper immediately (the UI doesn't use it). To test the cron job locally:
+The **Send now** button in the UI (`POST /api/publish`) makes and sends a newspaper immediately, from the last 24 hours of articles. To test the cron job locally:
 
 ```sh
 cp .dev.vars.example .dev.vars
