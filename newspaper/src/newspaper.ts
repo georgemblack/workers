@@ -40,6 +40,28 @@ export function chicagoDate(time: number): string {
   }).format(time);
 }
 
+// The date in Chicago for people to read, such as "Dec 19th, 2026".
+export function chicagoLongDate(time: number): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: TIME_ZONE,
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }).formatToParts(time);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((entry) => entry.type === type)?.value ?? "";
+  const day = Number(part("day"));
+  return `${part("month")} ${day}${ordinal(day)}, ${part("year")}`;
+}
+
+// "st", "nd", "rd" or "th". The 11th, 12th and 13th use "th".
+function ordinal(day: number): string {
+  if (day % 100 >= 11 && day % 100 <= 13) {
+    return "th";
+  }
+  return ["th", "st", "nd", "rd"][day % 10] ?? "th";
+}
+
 // The hour (0 to 23) in Chicago.
 export function chicagoHour(time: number): number {
   const hour = new Intl.DateTimeFormat("en-US", {
@@ -156,7 +178,7 @@ function dropLargeImages(image: RawImage): RawImage | null {
 
 export async function buildEdition(stories: Array<Story>, now: number): Promise<Edition> {
   const date = chicagoDate(now);
-  const title = `Newspaper ${date}`;
+  const title = `Newspaper ${chicagoLongDate(now)}`;
   const options = {
     title,
     author: "Newspaper",

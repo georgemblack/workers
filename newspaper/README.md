@@ -1,6 +1,6 @@
 # Newspaper
 
-Each evening at 5 PM Central, newspaper reads a list of RSS, Atom and [JSON Feed](https://www.jsonfeed.org) feeds, takes the articles from the last 24 hours, and emails them to my Kindle as one EPUB called "Newspaper YYYY-MM-DD".
+Each evening at 5 PM Central, newspaper reads a list of RSS, Atom and [JSON Feed](https://www.jsonfeed.org) feeds, takes the articles from the last 24 hours, and emails them to my Kindle as one EPUB called "Newspaper Dec 19th, 2026".
 
 It lives at [newspaper.georgeblack.workers.dev](https://newspaper.georgeblack.workers.dev), behind the "Newspaper" Cloudflare Access app. The page there is only a list of feeds, where you add and remove them.
 

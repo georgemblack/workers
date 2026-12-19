@@ -1,11 +1,23 @@
 import { unzipSync, strFromU8 } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { buildEdition, chicagoDate, chicagoHour, collectStories, storyChapter } from "./newspaper";
+import {
+  buildEdition,
+  chicagoDate,
+  chicagoHour,
+  chicagoLongDate,
+  collectStories,
+  storyChapter,
+} from "./newspaper";
 import type { Story } from "./newspaper";
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+
+// The long date at noon in Chicago on a given day.
+function day(iso: string): string {
+  return chicagoLongDate(Date.parse(`${iso}T18:00:00Z`));
+}
 
 describe("Chicago time", () => {
   it("is 5 PM at 23:00 UTC in winter and 22:00 UTC in summer", () => {
@@ -17,6 +29,21 @@ describe("Chicago time", () => {
 
   it("uses the Chicago date", () => {
     expect(chicagoDate(Date.parse("2026-12-20T03:00:00Z"))).toBe("2026-12-19");
+    expect(chicagoLongDate(Date.parse("2026-12-20T03:00:00Z"))).toBe("Dec 19th, 2026");
+  });
+
+  it("uses the right ordinal for each day", () => {
+    expect(day("2026-01-01")).toBe("Jan 1st, 2026");
+    expect(day("2026-01-02")).toBe("Jan 2nd, 2026");
+    expect(day("2026-01-03")).toBe("Jan 3rd, 2026");
+    expect(day("2026-01-08")).toBe("Jan 8th, 2026");
+    expect(day("2026-01-11")).toBe("Jan 11th, 2026");
+    expect(day("2026-01-12")).toBe("Jan 12th, 2026");
+    expect(day("2026-01-13")).toBe("Jan 13th, 2026");
+    expect(day("2026-01-21")).toBe("Jan 21st, 2026");
+    expect(day("2026-01-22")).toBe("Jan 22nd, 2026");
+    expect(day("2026-01-23")).toBe("Jan 23rd, 2026");
+    expect(day("2026-01-31")).toBe("Jan 31st, 2026");
   });
 });
 
@@ -90,11 +117,11 @@ describe("buildEdition", () => {
       { feed: "B", title: "Two", url: null, author: null, published: NOW, html: "<p>Two</p>" },
     ];
     const edition = await buildEdition(stories, NOW);
-    expect(edition.title).toBe("Newspaper 2026-12-19");
-    expect(edition.filename).toBe("Newspaper 2026-12-19.epub");
+    expect(edition.title).toBe("Newspaper Dec 19th, 2026");
+    expect(edition.filename).toBe("Newspaper Dec 19th, 2026.epub");
     const files = unzipSync(edition.epub);
     expect(strFromU8(files.mimetype)).toBe("application/epub+zip");
     const opf = Object.entries(files).find(([name]) => name.endsWith(".opf"));
-    expect(opf && strFromU8(opf[1])).toContain("Newspaper 2026-12-19");
+    expect(opf && strFromU8(opf[1])).toContain("Newspaper Dec 19th, 2026");
   });
 });
