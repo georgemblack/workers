@@ -1,5 +1,7 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
 import { Hono } from "hono";
 import { requireAccess } from "./access";
+import { storeEmail } from "./emails";
 import { UserError } from "./errors";
 import { SEND_HOUR, chicagoHour, publish } from "./newspaper";
 import { api } from "./routes/api";
@@ -41,3 +43,13 @@ export default {
     await publish(env, controller.scheduledTime);
   },
 } satisfies ExportedHandler<Cloudflare.Env>;
+
+// The RPC entrypoint that the mailman worker calls with a service binding. It
+// is not on the internet, so Access does not protect it.
+export class NewspaperService extends WorkerEntrypoint<Cloudflare.Env> {
+  // Stores a newsletter or article from the inbox for the next newspaper.
+  // Returns false if that email was already stored.
+  async addEmail(email: unknown): Promise<boolean> {
+    return storeEmail(this.env, email);
+  }
+}

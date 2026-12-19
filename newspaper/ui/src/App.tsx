@@ -1,4 +1,5 @@
-// The whole UI: a field to add a feed, and the list of feeds.
+// The whole UI: a field to add a feed, the emails that wait for the next
+// newspaper, and the list of feeds.
 
 import {
   Banner,
@@ -12,6 +13,7 @@ import {
   createKumoToastManager,
 } from "@cloudflare/kumo";
 import {
+  EnvelopeSimpleIcon,
   NewspaperIcon,
   PaperPlaneTiltIcon,
   PencilSimpleIcon,
@@ -21,7 +23,7 @@ import {
 } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { Feed } from "../../src/shared/api";
+import type { Feed, PendingEmail } from "../../src/shared/api";
 import { api, keys } from "./api";
 
 export const toasts = createKumoToastManager();
@@ -45,6 +47,7 @@ export function App() {
   return (
     <main className="mx-auto grid max-w-xl grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]">
       <AddFeed />
+      <Emails />
       {feeds.error ? (
         <Banner variant="error" description={errorMessage(feeds.error)} />
       ) : !feeds.data ? (
@@ -126,9 +129,12 @@ function AddFeed() {
 
 // Makes and sends a newspaper now, from the last 24 hours of articles.
 function SendNow() {
+  const queryClient = useQueryClient();
   const send = useMutation({
     mutationFn: api.publish,
     onSuccess: ({ articles, sent }) => {
+      // Emails that were sent are deleted.
+      void queryClient.invalidateQueries({ queryKey: keys.emails });
       toasts.add(
         sent
           ? {
@@ -154,6 +160,75 @@ function SendNow() {
     >
       Send now
     </Button>
+  );
+}
+
+const receivedFormat = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+// The newsletters and articles that mailman found in the inbox. They go into
+// the next newspaper.
+function Emails() {
+  const queryClient = useQueryClient();
+  const emails = useQuery({ queryKey: keys.emails, queryFn: api.emails });
+  const remove = useMutation({
+    mutationFn: api.deleteEmail,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: keys.emails }),
+    onError: (error) => {
+      toasts.add({ title: "That didn't work", description: errorMessage(error), variant: "error" });
+    },
+  });
+
+  if (emails.error) {
+    return <Banner variant="error" description={errorMessage(emails.error)} />;
+  }
+  const list = emails.data?.emails ?? [];
+
+  return (
+    <LayerCard>
+      <LayerCard.Secondary className="flex min-h-10 items-center justify-between">
+        <span className="font-medium">Inbox</span>
+        <Text variant="secondary" size="sm">
+          {emails.data ? list.length : ""}
+        </Text>
+      </LayerCard.Secondary>
+      <LayerCard.Primary className="p-0">
+        {!emails.data ? (
+          <div className="flex justify-center py-4">
+            <Loader size={18} />
+          </div>
+        ) : list.length === 0 ? (
+          <p className="px-4 py-3 text-kumo-subtle">None</p>
+        ) : (
+          <ul className="divide-y divide-kumo-line">
+            {list.map((email: PendingEmail) => (
+              <li key={email.id} className="flex items-center gap-3 py-2.5 pr-2 pl-4">
+                <EnvelopeSimpleIcon size={18} className="shrink-0 text-kumo-subtle" />
+                <div className="grid min-w-0 flex-1">
+                  <span className="truncate font-medium">{email.subject}</span>
+                  <span className="truncate text-sm text-kumo-subtle">
+                    {email.sender} · {receivedFormat.format(email.received_at)}
+                  </span>
+                </div>
+                <Button
+                  variant="ghost"
+                  shape="square"
+                  aria-label={`Remove ${email.subject}`}
+                  disabled={remove.isPending && remove.variables === email.id}
+                  onClick={() => remove.mutate(email.id)}
+                >
+                  <TrashIcon size={18} />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </LayerCard.Primary>
+    </LayerCard>
   );
 }
 

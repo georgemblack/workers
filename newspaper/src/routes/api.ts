@@ -3,6 +3,7 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
+import { deleteEmails, listEmails } from "../emails";
 import { UserError, isUniqueFailure } from "../errors";
 import { resolveFeed } from "../feeds";
 import { publish } from "../newspaper";
@@ -82,6 +83,14 @@ api.delete("/feeds/:id", async (c) => {
 
 // Makes and sends a newspaper now, from the last 24 hours of articles, the
 // same as the evening cron job. The UI's "Send now" button uses this.
+// The newsletters and articles from the inbox that wait for the next newspaper.
+api.get("/emails", async (c) => c.json({ emails: await listEmails(c.env) }));
+
+api.delete("/emails/:id", async (c) => {
+  await deleteEmails(c.env, [c.req.param("id")]);
+  return c.json({ ok: true });
+});
+
 api.post("/publish", async (c) => {
   try {
     return c.json(await publish(c.env, Date.now()));

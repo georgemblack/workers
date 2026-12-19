@@ -1,9 +1,11 @@
 // Builds the day's newspaper: the articles from the last 24 hours of every
-// feed, in one EPUB, sent to the Kindle by email.
+// feed and the emails from the inbox (see emails.ts), in one EPUB, sent to the
+// Kindle by email.
 
 import { generateEpub } from "@voidberg/quarto";
 import type { Chapter, RawImage } from "@voidberg/quarto";
-import { cleanArticleHtml } from "./clean";
+import { cleanArticleHtml, cleanEmailHtml } from "./clean";
+import { deleteEmails, emailStories } from "./emails";
 import type { Article } from "./feeds";
 import { errorText, fetchFeed } from "./feeds";
 import type { Feed } from "./shared/api";
@@ -21,7 +23,10 @@ const MAX_EPUB_BYTES = 15 * 1024 * 1024;
 const IMAGE_TIMEOUT_MS = 10_000;
 
 export interface Story extends Article {
+  // The feed's title, or the email's sender.
   feed: string;
+  // Set when the story is an email from the inbox.
+  emailId?: string;
 }
 
 export interface Edition {
@@ -125,7 +130,7 @@ export function storyChapter(story: Story): Chapter {
     title: story.title,
     html: [
       `<p class="byline"><em>${byline.join(" · ")}</em></p>`,
-      cleanArticleHtml(story.html, story.url),
+      story.emailId ? cleanEmailHtml(story.html) : cleanArticleHtml(story.html, story.url),
     ].join("\n"),
   };
 }
@@ -215,6 +220,7 @@ export async function sendEdition(env: Cloudflare.Env, edition: Edition): Promis
 }
 
 // Makes and sends the newspaper. Does nothing if there are no new articles.
+// After the newspaper is sent, the emails that were in it are deleted.
 export async function publish(
   env: Cloudflare.Env,
   now: number,
@@ -222,11 +228,11 @@ export async function publish(
   const feeds = await env.DB.prepare(
     "SELECT * FROM feeds ORDER BY title COLLATE NOCASE, id",
   ).all<Feed>();
-  if (feeds.results.length === 0) {
-    console.log("no feeds, nothing to send");
-    return { articles: 0, sent: false };
-  }
-  const stories = await collectStories(feeds.results, now);
+  const [feedStories, inbox] = await Promise.all([
+    collectStories(feeds.results, now),
+    emailStories(env),
+  ]);
+  const stories = [...feedStories, ...inbox];
   if (stories.length === 0) {
     console.log("no new articles, nothing to send", { feeds: feeds.results.length });
     return { articles: 0, sent: false };
@@ -236,9 +242,16 @@ export async function publish(
   if (messageId === null) {
     return { articles: stories.length, sent: false };
   }
+  // Only the emails that were in this newspaper. Emails that came in while it
+  // was being made stay for the next one.
+  await deleteEmails(
+    env,
+    inbox.flatMap((story) => (story.emailId ? [story.emailId] : [])),
+  );
   console.log("newspaper sent", {
     title: edition.title,
     articles: stories.length,
+    emails: inbox.length,
     bytes: edition.epub.byteLength,
     messageId,
   });

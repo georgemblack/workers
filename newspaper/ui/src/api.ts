@@ -1,6 +1,6 @@
 // Small wrappers around the worker's JSON API.
 
-import type { Feed } from "../../src/shared/api";
+import type { Feed, PendingEmail } from "../../src/shared/api";
 
 export class ApiError extends Error {
   constructor(
@@ -44,8 +44,12 @@ export const api = {
   renameFeed: (id: number, title: string) =>
     request<{ feed: Feed }>("PATCH", `/api/feeds/${id}`, { title }),
   deleteFeed: (id: number) => request<{ ok: true }>("DELETE", `/api/feeds/${id}`),
+  emails: () => request<{ emails: Array<PendingEmail> }>("GET", "/api/emails"),
+  deleteEmail: (id: string) =>
+    request<{ ok: true }>("DELETE", `/api/emails/${encodeURIComponent(id)}`),
 };
 
 export const keys = {
   feeds: ["feeds"],
+  emails: ["emails"],
 };

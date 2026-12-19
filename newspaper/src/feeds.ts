@@ -122,7 +122,7 @@ function escapeHtml(value: string): string {
 }
 
 // Makes plain text into HTML paragraphs. Text that is already HTML stays the same.
-function toHtml(body: string): string {
+export function toHtml(body: string): string {
   if (/<[a-z][\s\S]*>/i.test(body)) {
     return body;
   }

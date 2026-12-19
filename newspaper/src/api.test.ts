@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import worker from "./index";
+import worker, { NewspaperService } from "./index";
 import { testDb } from "./test-db";
 
 const FEED = `<rss><channel><title>Example Blog</title><item><title>Hi</title></item></channel></rss>`;
@@ -135,6 +135,96 @@ describe("send now", () => {
       error: "Couldn't send: Sender not allowed (E_SENDER_NOT_VERIFIED)",
     });
     expect(sendCalls).toBe(1);
+  });
+});
+
+// The RPC entrypoint, as the mailman worker sees it. It doesn't use its context.
+function service() {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return new NewspaperService({} as ExecutionContext, env);
+}
+
+function addEmail(id: string, html = "<p>Body</p>") {
+  return service().addEmail({
+    id,
+    sender: "The Dispatch",
+    subject: `Issue ${id}`,
+    html,
+    text: "",
+    receivedAt: Date.parse("2026-12-19T12:00:00Z"),
+  });
+}
+
+describe("emails from mailman", () => {
+  it("stores each email one time and lists it", async () => {
+    expect(await addEmail("m1")).toBe(true);
+    expect(await addEmail("m1")).toBe(false);
+    const response = await call("/api/emails");
+    expect(await response.json()).toEqual({
+      emails: [
+        {
+          id: "m1",
+          sender: "The Dispatch",
+          subject: "Issue m1",
+          received_at: Date.parse("2026-12-19T12:00:00Z"),
+        },
+      ],
+    });
+  });
+
+  it("refuses emails that are not complete", async () => {
+    await expect(service().addEmail({ id: "m1" })).rejects.toThrow();
+  });
+
+  it("uses the plain text when there is no HTML", async () => {
+    await service().addEmail({
+      id: "m2",
+      sender: "",
+      subject: "",
+      html: "",
+      text: "One\n\nTwo",
+      receivedAt: 1,
+    });
+    const row = await env.DB.prepare("SELECT * FROM emails").first();
+    expect(row).toMatchObject({
+      sender: "Email",
+      subject: "Untitled",
+      html: "<p>One</p>\n<p>Two</p>",
+    });
+  });
+
+  it("removes an email from the UI", async () => {
+    await addEmail("m1");
+    expect((await call("/api/emails/m1", { method: "DELETE" })).status).toBe(200);
+    expect(await (await call("/api/emails")).json()).toEqual({ emails: [] });
+  });
+
+  it("puts emails in the newspaper, then deletes them", async () => {
+    await addEmail("m1");
+    const sent: Array<{ subject: string }> = [];
+    const request = new Request("https://newspaper.example/api/publish", { method: "POST" });
+    const response = await worker.fetch(request, {
+      ...env,
+      EMAIL: {
+        send: (message: { subject: string }) => {
+          sent.push(message);
+          return Promise.resolve({ messageId: "x" });
+        },
+      },
+      SEND_ENABLED: "true",
+      SENDER_EMAIL: "a@example.com",
+      KINDLE_EMAIL: "b@example.com",
+    });
+    expect(await response.json()).toEqual({ articles: 1, sent: true });
+    expect(sent).toHaveLength(1);
+    expect(await (await call("/api/emails")).json()).toEqual({ emails: [] });
+  });
+
+  it("keeps emails when the newspaper isn't sent", async () => {
+    await addEmail("m1");
+    const response = await call("/api/publish", { method: "POST" }, { SEND_ENABLED: "false" });
+    expect(await response.json()).toEqual({ articles: 1, sent: false });
+    expect(await (await call("/api/emails")).json()).toMatchObject({ emails: [{ id: "m1" }] });
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { cleanArticleHtml } from "./clean";
+import { cleanArticleHtml, cleanEmailHtml } from "./clean";
 
 const BASE = "https://blog.example/posts/1";
 
@@ -86,5 +86,22 @@ describe("cleanArticleHtml", () => {
     const result = cleanArticleHtml(`<table>${rows}</table>`, null);
     expect(result.startsWith("<ul><li>Row 0; x</li>")).toBe(true);
     expect(result.match(/<li>/g)).toHaveLength(13);
+  });
+});
+
+describe("cleanEmailHtml", () => {
+  it("removes layout tables, hidden text and tracking images", () => {
+    const html =
+      "<html><head><title>Issue</title><style>p{}</style></head><body>" +
+      '<div style="display: none; max-height: 0">Preview text</div>' +
+      '<center><table width="600"><tr><td><h1>Big news</h1></td></tr>' +
+      "<tr><td><p>First</p></td><td><p>Second</p></td></tr></table></center>" +
+      '<img src="https://track.example/open.gif" width="1" height="1">' +
+      '<img src="https://cdn.example/photo.jpg" width="600" alt="Photo">' +
+      "</body></html>";
+    expect(cleanEmailHtml(html)).toBe(
+      "<div><h1>Big news</h1></div><div><p>First</p></div><div><p>Second</p></div>" +
+        '<img src="https://cdn.example/photo.jpg" alt="Photo">',
+    );
   });
 });

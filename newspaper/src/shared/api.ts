@@ -6,3 +6,11 @@ export interface Feed {
   title: string;
   created_at: number;
 }
+
+// A newsletter or article from the inbox that waits for the next newspaper.
+export interface PendingEmail {
+  id: string;
+  sender: string;
+  subject: string;
+  received_at: number;
+}

@@ -13,5 +13,9 @@ export default defineConfig({
     overrides: [{ files: ["src/**"], rules: { "no-console": "off" } }],
     options: { typeAware: true, typeCheck: true },
   },
-  test: { passWithNoTests: true },
+  test: {
+    passWithNoTests: true,
+    // Tests run in Node, which doesn't have the Workers runtime's modules.
+    alias: { "cloudflare:workers": new URL("src/test-workers.ts", import.meta.url).pathname },
+  },
 });

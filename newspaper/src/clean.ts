@@ -6,6 +6,9 @@
 // layout. Web articles have many of these, so this keeps only a small set of
 // text elements and attributes, and removes all the rest. Links are removed
 // too (their text stays), because nobody follows them on the Kindle.
+//
+// Emails (newsletters) use tables for their layout. For an email, all tables
+// are removed and their text stays, so it reads as one column.
 
 import { parseFragment, serialize } from "parse5";
 import type { DefaultTreeAdapterMap } from "parse5";
@@ -36,6 +39,7 @@ const REMOVE = new Set([
   "svg",
   "template",
   "textarea",
+  "title",
   "track",
   "video",
 ]);
@@ -113,6 +117,42 @@ const ATTRIBUTES = new Map([
   ["ol", ["start"]],
 ]);
 
+interface Options {
+  // The URL that relative links start from. Null if there is none.
+  base: string | null;
+  // True for an email, where tables are only layout.
+  email: boolean;
+}
+
+// Content that a reader can't see, such as the preview text at the top of an
+// email. Do this before the style attribute is removed.
+function isHidden(element: Element): boolean {
+  if (element.attrs.some((attr) => attr.name === "hidden")) {
+    return true;
+  }
+  const style = (attribute(element, "style") ?? "").toLowerCase().replaceAll(/\s/g, "");
+  return (
+    style.includes("display:none") ||
+    style.includes("visibility:hidden") ||
+    style.includes("mso-hide:all")
+  );
+}
+
+// Emails use very small images to record that the email was opened.
+function isTrackingPixel(element: Element): boolean {
+  const size = (name: string) => {
+    const value = attribute(element, name);
+    return value === undefined ? null : Number.parseInt(value, 10);
+  };
+  const width = size("width");
+  const height = size("height");
+  return (width !== null && width <= 2) || (height !== null && height <= 2);
+}
+
+// The parts of a layout table. In an email, a cell becomes a <div> so that its
+// text keeps its own block, and the other parts are removed.
+const LAYOUT_UNWRAP = new Set(["table", "tbody", "thead", "tfoot", "tr", "caption", "center"]);
+
 function absolute(value: string, base: string | null): string | null {
   try {
     const url = base ? new URL(value, base) : new URL(value);
@@ -128,16 +168,22 @@ function attribute(element: Element, name: string): string | undefined {
 
 // Cleans one element. Returns the nodes to put in its place: the element, its
 // children only, or nothing.
-function cleanElement(element: Element, base: string | null): Array<ChildNode> {
+function cleanElement(element: Element, options: Options): Array<ChildNode> {
   const tag = element.tagName;
-  if (REMOVE.has(tag)) {
+  if (REMOVE.has(tag) || isHidden(element)) {
     return [];
   }
-  element.childNodes = cleanNodes(element.childNodes, base, element);
+  if (tag === "img" && isTrackingPixel(element)) {
+    return [];
+  }
+  element.childNodes = cleanNodes(element.childNodes, options, element);
+  if (options.email && LAYOUT_UNWRAP.has(tag)) {
+    return element.childNodes;
+  }
   if (tag === "table") {
     return cleanTable(element);
   }
-  if (TO_DIV.has(tag)) {
+  if (TO_DIV.has(tag) || (options.email && (tag === "td" || tag === "th"))) {
     element.tagName = "div";
     element.nodeName = "div";
   } else if (!KEEP.has(element.tagName)) {
@@ -150,7 +196,7 @@ function cleanElement(element: Element, base: string | null): Array<ChildNode> {
   if (element.tagName === "img") {
     // Pages that load images late put the real URL in data-src.
     const source = attribute(element, "data-src") ?? attribute(element, "src") ?? "";
-    const src = absolute(source, base);
+    const src = absolute(source, options.base);
     if (!src) {
       return [];
     }
@@ -236,7 +282,7 @@ function cleanTable(table: Element): Array<ChildNode> {
 
 function cleanNodes(
   nodes: Array<ChildNode>,
-  base: string | null,
+  options: Options,
   parent: Element | null,
 ): Array<ChildNode> {
   const result: Array<ChildNode> = [];
@@ -245,7 +291,7 @@ function cleanNodes(
       continue;
     }
     if ("tagName" in node) {
-      for (const replacement of cleanElement(node, base)) {
+      for (const replacement of cleanElement(node, options)) {
         if (parent) {
           replacement.parentNode = parent;
         }
@@ -262,6 +308,13 @@ function cleanNodes(
 // with `base`, the article's own URL.
 export function cleanArticleHtml(html: string, base: string | null): string {
   const fragment = parseFragment(html);
-  fragment.childNodes = cleanNodes(fragment.childNodes, base, null);
+  fragment.childNodes = cleanNodes(fragment.childNodes, { base, email: false }, null);
+  return serialize(fragment);
+}
+
+// Returns clean HTML for an email, such as a newsletter.
+export function cleanEmailHtml(html: string): string {
+  const fragment = parseFragment(html);
+  fragment.childNodes = cleanNodes(fragment.childNodes, { base: null, email: true }, null);
   return serialize(fragment);
 }
