@@ -56,7 +56,79 @@ const RDF = `<?xml version="1.0"?>
   </item>
 </rdf:RDF>`;
 
+const JSON_FEED_1_1 = JSON.stringify({
+  version: "https://jsonfeed.org/version/1.1",
+  title: "JSON Blog",
+  items: [
+    {
+      id: "1",
+      url: "https://json.example/1",
+      title: "HTML post",
+      content_html: "<p>Rich <em>body</em></p>",
+      content_text: "Rich body",
+      date_published: "2026-12-18T10:00:00-06:00",
+      authors: [{ name: "Ada" }],
+    },
+    {
+      id: "https://json.example/2",
+      content_text:
+        "A short post without a title, which gets the start of its text instead.\n\nSecond.",
+      date_modified: "2026-12-18T12:00:00Z",
+    },
+    { id: "3", external_url: "https://elsewhere.example/", title: 42, summary: "Linked" },
+  ],
+});
+
+const JSON_FEED_1_0 = JSON.stringify({
+  version: "https://jsonfeed.org/version/1",
+  title: "Old JSON",
+  author: { name: "Feed author" },
+  items: [
+    {
+      id: "a",
+      url: "https://old.example/a",
+      title: "Old",
+      content_html: "<p>x</p>",
+      author: { name: "Grace" },
+    },
+  ],
+});
+
 describe("parseFeed", () => {
+  it("reads JSON Feed 1.1", () => {
+    const feed = parseFeed(JSON_FEED_1_1);
+    expect(feed?.title).toBe("JSON Blog");
+    const [rich, untitled, linked] = feed?.articles ?? [];
+    expect(rich).toEqual({
+      title: "HTML post",
+      url: "https://json.example/1",
+      author: "Ada",
+      published: Date.parse("2026-12-18T16:00:00Z"),
+      html: "<p>Rich <em>body</em></p>",
+    });
+    expect(untitled.title).toBe("A short post without a title, which gets the start of its…");
+    expect(untitled.url).toBe("https://json.example/2");
+    expect(untitled.published).toBe(Date.parse("2026-12-18T12:00:00Z"));
+    expect(untitled.html).toBe(
+      "<p>A short post without a title, which gets the start of its text instead.</p>\n<p>Second.</p>",
+    );
+    // A title of the wrong type is ignored, not fatal.
+    expect(linked).toMatchObject({
+      title: "Linked",
+      url: "https://elsewhere.example/",
+      published: null,
+    });
+  });
+
+  it("reads JSON Feed 1.0 authors", () => {
+    expect(parseFeed(JSON_FEED_1_0)?.articles[0].author).toBe("Grace");
+  });
+
+  it("returns null for JSON that isn't a feed", () => {
+    expect(parseFeed('{"hello": "world"}')).toBeNull();
+    expect(parseFeed("{not json")).toBeNull();
+  });
+
   it("reads RSS 2.0 and prefers full content", () => {
     const feed = parseFeed(RSS);
     expect(feed?.title).toBe("Example Blog");
@@ -110,6 +182,11 @@ describe("discoverFeedUrl", () => {
     expect(discoverFeedUrl(html, "https://blog.example/posts/")).toBe(
       "https://blog.example/feed.xml",
     );
+  });
+
+  it("finds a JSON Feed link", () => {
+    const html = `<link rel="alternate" type="application/feed+json" href="https://blog.example/feed.json">`;
+    expect(discoverFeedUrl(html, "https://blog.example/")).toBe("https://blog.example/feed.json");
   });
 
   it("returns null when there is no feed link", () => {

@@ -1,6 +1,7 @@
-// Fetches and reads RSS 2.0, RSS 1.0 (RDF) and Atom feeds.
+// Fetches and reads RSS 2.0, RSS 1.0 (RDF), Atom and JSON Feed (1.0 and 1.1) feeds.
 
 import { XMLParser } from "fast-xml-parser";
+import { z } from "zod";
 import { UserError } from "./errors";
 
 export interface Article {
@@ -22,7 +23,8 @@ export interface ParsedFeed {
 const FETCH_TIMEOUT_MS = 15_000;
 const HEADERS = {
   "user-agent": "newspaper/1.0 (+https://workers.cloudflare.com)",
-  accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.8",
+  accept:
+    "application/rss+xml, application/atom+xml, application/feed+json, application/xml, text/xml, application/json, text/html;q=0.8",
 };
 
 const parser = new XMLParser({
@@ -119,21 +121,27 @@ function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
+// Makes plain text into HTML paragraphs. Text that is already HTML stays the same.
+function toHtml(body: string): string {
+  if (/<[a-z][\s\S]*>/i.test(body)) {
+    return body;
+  }
+  return body
+    .split(/\n\s*\n/)
+    .filter((paragraph) => paragraph.trim() !== "")
+    .map((paragraph) => `<p>${escapeHtml(paragraph.trim())}</p>`)
+    .join("\n");
+}
+
 function toArticle(item: XmlNode): Article {
-  // Use the full content first, then the summary.
-  const body =
+  // Use the full content first, then the summary. Some feeds put plain text
+  // in the description, which toHtml makes into paragraphs.
+  const html = toHtml(
     text(field(item, "encoded")) ||
-    text(field(item, "content")) ||
-    text(field(item, "description")) ||
-    text(field(item, "summary"));
-  // Some feeds put plain text in the description. Make it into paragraphs.
-  const html = /<[a-z][\s\S]*>/i.test(body)
-    ? body
-    : body
-        .split(/\n\s*\n/)
-        .filter((paragraph) => paragraph.trim() !== "")
-        .map((paragraph) => `<p>${escapeHtml(paragraph.trim())}</p>`)
-        .join("\n");
+      text(field(item, "content")) ||
+      text(field(item, "description")) ||
+      text(field(item, "summary")),
+  );
   return {
     title: text(field(item, "title")) || "Untitled",
     url: articleLink(item),
@@ -148,8 +156,93 @@ function toArticle(item: XmlNode): Article {
   };
 }
 
-// Reads feed XML. Returns null if the text is not an RSS or Atom feed.
-export function parseFeed(xml: string): ParsedFeed | null {
+// JSON Feed (https://www.jsonfeed.org). Each field that has the wrong type is
+// ignored, not rejected, so one bad field doesn't lose the whole feed.
+function lenient<T extends z.ZodType>(schema: T) {
+  // This is zod's catch (a fallback value), not a Promise's catch.
+  return schema.optional().catch(undefined);
+}
+const optionalText = lenient(z.string());
+const jsonAuthor = lenient(z.object({ name: optionalText }));
+const jsonFeed = z.object({
+  version: z.string().startsWith("https://jsonfeed.org/version/"),
+  title: optionalText,
+  items: lenient(
+    z.array(
+      z.object({
+        id: z.unknown(),
+        url: optionalText,
+        external_url: optionalText,
+        title: optionalText,
+        content_html: optionalText,
+        content_text: optionalText,
+        summary: optionalText,
+        date_published: optionalText,
+        date_modified: optionalText,
+        // Version 1.1 has "authors". Version 1.0 has "author".
+        authors: lenient(z.array(jsonAuthor)),
+        author: jsonAuthor,
+      }),
+    ),
+  ),
+});
+
+// Items without a title (short posts, for example) get the start of their text.
+function snippet(body: string): string {
+  const plain = body
+    .replaceAll(/<[^>]*>/g, " ")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+  if (plain.length <= 60) {
+    return plain;
+  }
+  // Cut at the last whole word.
+  const cut = plain.slice(0, 61);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 1)).trimEnd()}…`;
+}
+
+// Reads a JSON Feed. Returns null if the text is not one.
+function parseJsonFeed(body: string): ParsedFeed | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  const result = jsonFeed.safeParse(raw);
+  if (!result.success) {
+    return null;
+  }
+  const feed = result.data;
+  return {
+    title: feed.title?.trim() ?? "",
+    articles: (feed.items ?? []).map((item) => {
+      const html = toHtml(
+        item.content_html?.trim() || item.content_text?.trim() || item.summary?.trim() || "",
+      );
+      const id = typeof item.id === "string" ? item.id : "";
+      const author =
+        item.authors?.find((entry) => entry?.name)?.name?.trim() || item.author?.name?.trim();
+      return {
+        title: item.title?.trim() || snippet(html) || "Untitled",
+        url: item.url || item.external_url || (/^https?:\/\//.test(id) ? id : null),
+        author: author || null,
+        published: parseDate(item.date_published ?? item.date_modified ?? ""),
+        html,
+      };
+    }),
+  };
+}
+
+// Reads a feed. Returns null if the text is not an RSS, Atom or JSON feed.
+export function parseFeed(body: string): ParsedFeed | null {
+  if (body.trimStart().startsWith("{")) {
+    return parseJsonFeed(body);
+  }
+  return parseXmlFeed(body);
+}
+
+function parseXmlFeed(xml: string): ParsedFeed | null {
   let doc: XmlNode;
   try {
     const parsed: unknown = parser.parse(xml);
@@ -184,10 +277,11 @@ export function parseFeed(xml: string): ParsedFeed | null {
 }
 
 // Finds the feed that a web page links to with
-// <link rel="alternate" type="application/rss+xml" href="...">.
+// <link rel="alternate" type="application/rss+xml" href="...">. RSS, Atom
+// and JSON Feed links are all accepted.
 export function discoverFeedUrl(html: string, pageUrl: string): string | null {
   for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
-    if (!/type\s*=\s*["']?application\/(rss|atom)\+xml/i.test(tag)) {
+    if (!/type\s*=\s*["']?application\/((rss|atom)\+xml|feed\+json)/i.test(tag)) {
       continue;
     }
     const href = /href\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1];
@@ -217,7 +311,7 @@ async function download(url: string): Promise<string> {
 export async function fetchFeed(url: string): Promise<ParsedFeed> {
   const feed = parseFeed(await download(url));
   if (!feed) {
-    throw new Error("not an RSS or Atom feed");
+    throw new Error("not an RSS, Atom or JSON feed");
   }
   return feed;
 }
@@ -249,7 +343,7 @@ export async function resolveFeed(input: string): Promise<{ url: string; title: 
 
   const discovered = discoverFeedUrl(body, url.toString());
   if (!discovered) {
-    throw new UserError("Couldn't find an RSS or Atom feed at that URL.");
+    throw new UserError("Couldn't find an RSS, Atom or JSON feed at that URL.");
   }
   try {
     const linked = await fetchFeed(discovered);

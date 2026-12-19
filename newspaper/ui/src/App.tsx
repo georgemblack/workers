@@ -81,9 +81,6 @@ function AddFeed() {
       <LayerCard.Secondary className="flex min-h-10 items-center gap-2">
         <NewspaperIcon size={18} />
         <span className="font-medium">Newspaper</span>
-        <Text variant="secondary" size="sm">
-          · Sent to your Kindle at 5 PM
-        </Text>
         <SendNow />
       </LayerCard.Secondary>
       <LayerCard.Primary>
@@ -163,13 +160,7 @@ function FeedList({ feeds }: { feeds: Array<Feed> }) {
   const [deleting, setDeleting] = useState<Feed | null>(null);
 
   if (feeds.length === 0) {
-    return (
-      <Empty
-        icon={<RssIcon size={32} />}
-        title="No feeds yet"
-        description="Add an RSS or Atom feed, or a website that has one. Each evening, new articles from the last day go to your Kindle as one book."
-      />
-    );
+    return <Empty icon={<RssIcon size={32} />} title="No feeds yet" />;
   }
 
   return (
