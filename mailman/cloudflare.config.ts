@@ -33,6 +33,8 @@ export default defineConfig({
       STATE: bindings.kv({ id: "a134a310029e4f2aa01cdc9599a78dde" }),
       FASTMAIL_API_KEY: bindings.secret(),
       NOTIFICATION_WEBHOOK_URL: bindings.secret(),
+      // Newsletters and articles go to the newspaper worker, for the Kindle.
+      NEWSPAPER: bindings.worker({ worker: "newspaper", exportName: "NewspaperService" }),
     },
   },
 });

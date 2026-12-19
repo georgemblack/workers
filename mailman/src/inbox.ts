@@ -1,6 +1,7 @@
 import { classify, summarize } from "./ai";
 import { forgetConfig, getConfig, getUnreadInboxEmails, moveAndMarkRead } from "./fastmail";
 import type { Email, FastmailConfig } from "./fastmail";
+import { sendToNewspaper } from "./newspaper";
 import { sendNotification } from "./notify";
 import { decide } from "./rules";
 import type { Category, Mailbox } from "./rules";
@@ -11,12 +12,14 @@ type EmailLog = {
   emailId: string;
   from: string;
   subject: string;
-  outcome?: "kept" | "moved" | "notified" | "error";
+  outcome?: "kept" | "moved" | "notified" | "newspaper" | "error";
   matches?: Array<Category>;
   probabilities?: Partial<Record<Category, number>>;
   category?: Category;
   mailbox?: Mailbox;
   notification?: string;
+  // True if the newspaper stored the email, false if it already had it.
+  newspaperStored?: boolean;
   error?: string;
 };
 
@@ -67,6 +70,11 @@ async function processEmail(
   log.category = action.category;
   log.mailbox = action.mailbox;
 
+  if (action.newspaper) {
+    // If this throws, the email is left untouched so the next run can try again.
+    log.newspaperStored = await sendToNewspaper(env, config, email);
+  }
+
   if (action.notify) {
     // Fall back to the sender and subject if the model returns nothing.
     const summary = (await summarize(env, email)) || `${email.from}: ${email.subject}`;
@@ -82,5 +90,5 @@ async function processEmail(
     await forgetConfig(env);
     throw error;
   }
-  log.outcome = action.notify ? "notified" : "moved";
+  log.outcome = action.newspaper ? "newspaper" : action.notify ? "notified" : "moved";
 }

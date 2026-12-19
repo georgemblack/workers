@@ -163,6 +163,63 @@ export async function getUnreadInboxEmails(
   });
 }
 
+type EmailContentResult = {
+  list: Array<{
+    id: string;
+    from?: Array<{ name?: string | null; email?: string | null }> | null;
+    receivedAt?: string | null;
+    htmlBody?: Array<{ partId?: string | null; type?: string | null }> | null;
+    textBody?: Array<{ partId?: string | null; type?: string | null }> | null;
+    bodyValues?: Partial<Record<string, { value?: string }>> | null;
+  }>;
+};
+
+export type EmailContent = {
+  // The sender's name, or their address if there is no name.
+  sender: string;
+  html: string;
+  text: string;
+  // UTC milliseconds.
+  receivedAt: number;
+};
+
+// Gets the full HTML and text of one email, for the newspaper.
+export async function getEmailContent(
+  env: Env,
+  config: FastmailConfig,
+  emailId: string,
+): Promise<EmailContent> {
+  const [[, { list }]] = await call<[EmailContentResult]>(env, config, [
+    [
+      "Email/get",
+      {
+        accountId: config.accountId,
+        ids: [emailId],
+        properties: ["id", "from", "receivedAt", "htmlBody", "textBody", "bodyValues"],
+        fetchHTMLBodyValues: true,
+        fetchTextBodyValues: true,
+      },
+    ],
+  ]);
+  const email = list[0];
+  if (!email) {
+    throw new Error(`Email not found: ${emailId}`);
+  }
+  // The body parts of one type, joined. An email can have more than one.
+  const join = (parts: EmailContentResult["list"][number]["htmlBody"], type: string) =>
+    (parts ?? [])
+      .filter((part) => part.type === type && part.partId)
+      .map((part) => email.bodyValues?.[part.partId ?? ""]?.value ?? "")
+      .join("\n");
+  const sender = email.from?.[0];
+  return {
+    sender: sender?.name || sender?.email || "",
+    html: join(email.htmlBody, "text/html"),
+    text: join(email.textBody, "text/plain"),
+    receivedAt: email.receivedAt ? Date.parse(email.receivedAt) : Date.now(),
+  };
+}
+
 export async function moveAndMarkRead(
   env: Env,
   config: FastmailConfig,

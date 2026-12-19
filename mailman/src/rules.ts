@@ -13,6 +13,9 @@ type Rule = {
   emoji: string;
   // Defaults to always notifying.
   shouldNotify?: () => boolean;
+  // Send the email to the newspaper worker, which puts it in the next
+  // newspaper for the Kindle. There is no notification.
+  newspaper?: boolean;
 };
 
 // Listed in priority order: an email is handled by the first category it matches.
@@ -54,6 +57,14 @@ export const CATEGORIES = {
     mailbox: "purgatory",
     emoji: "📜",
   },
+  // Before promo, which also matches newsletters.
+  newspaper: {
+    question:
+      "Is this email a newsletter or an article that is meant to be read for its writing, such as news, analysis, an essay, or commentary from a publication or writer? Ads, sales, product announcements, and account or order emails don't count.",
+    mailbox: "archive",
+    emoji: "🗞️",
+    newspaper: true,
+  },
   promo: {
     question: "Is this email an ad, sale, offer, or other marketing message, or a newsletter?",
     mailbox: "purgatory",
@@ -82,6 +93,7 @@ export type Action = {
   mailbox: Mailbox;
   emoji: string;
   notify: boolean;
+  newspaper: boolean;
 };
 
 // Returns what to do with an email given the categories it matched, or null to leave it in the inbox.
@@ -91,8 +103,10 @@ export function decide(matches: Set<Category>): Action | null {
       continue;
     }
     const rule: Rule = CATEGORIES[category];
-    const { mailbox, emoji, shouldNotify } = rule;
-    return { category, mailbox, emoji, notify: shouldNotify?.() ?? true };
+    const { mailbox, emoji, shouldNotify, newspaper = false } = rule;
+    // An email that goes to the newspaper is read on the Kindle, so it gets no notification.
+    const notify = !newspaper && (shouldNotify?.() ?? true);
+    return { category, mailbox, emoji, notify, newspaper };
   }
   return null;
 }
