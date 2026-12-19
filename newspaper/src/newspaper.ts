@@ -3,6 +3,7 @@
 
 import { generateEpub } from "@voidberg/quarto";
 import type { Chapter, RawImage } from "@voidberg/quarto";
+import { cleanArticleHtml } from "./clean";
 import type { Article } from "./feeds";
 import { errorText, fetchFeed } from "./feeds";
 import type { Feed } from "./shared/api";
@@ -107,34 +108,6 @@ function escapeHtml(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
-// Removes parts of feed HTML that an e-reader can't use.
-function cleanHtml(html: string): string {
-  return html
-    .replaceAll(/<(script|style|iframe|noscript|form|video|audio|object)\b[\s\S]*?<\/\1>/gi, "")
-    .replaceAll(/<(script|iframe|embed|source|input|button)\b[^>]*\/?>/gi, "");
-}
-
-// Changes relative image and link URLs into absolute URLs, so images download
-// and links work from the Kindle.
-function absoluteUrls(html: string, base: string | null): string {
-  if (!base) {
-    return html;
-  }
-  return html.replaceAll(
-    /\b(src|href)=(["'])([^"']*)\2/gi,
-    (match, attr: string, quote: string, value: string) => {
-      if (/^(https?:|mailto:|data:|#)/i.test(value) || value === "") {
-        return match;
-      }
-      try {
-        return `${attr}=${quote}${new URL(value, base).toString()}${quote}`;
-      } catch {
-        return match;
-      }
-    },
-  );
-}
-
 export function storyChapter(story: Story): Chapter {
   const time = story.published
     ? new Intl.DateTimeFormat("en-US", {
@@ -155,7 +128,7 @@ export function storyChapter(story: Story): Chapter {
     title: story.title,
     html: [
       `<p class="byline"><em>${byline.join(" · ")}</em></p>`,
-      absoluteUrls(cleanHtml(story.html), story.url),
+      cleanArticleHtml(story.html, story.url),
       link,
     ].join("\n"),
   };

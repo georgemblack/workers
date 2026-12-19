@@ -104,7 +104,7 @@ describe("storyChapter", () => {
     expect(chapter.html).toContain("Blog · Ada &lt;Lovelace&gt; · Dec 19, 5:00 PM");
     expect(chapter.html).not.toContain("script");
     expect(chapter.html).toContain('src="https://blog.example/a.png"');
-    expect(chapter.html).toContain('href="#top"');
+    expect(chapter.html).toContain("<a>top</a>");
     expect(chapter.html).toContain('<a href="https://blog.example/posts/1">Read the original</a>');
   });
 });

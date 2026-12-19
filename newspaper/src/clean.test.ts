@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vite-plus/test";
+import { cleanArticleHtml } from "./clean";
+
+const BASE = "https://blog.example/posts/1";
+
+describe("cleanArticleHtml", () => {
+  it("removes media that stops a Kindle from reflowing", () => {
+    const html = [
+      // Daring Fireball's podcast player has no closing tag.
+      '<p>Listen: <audio\n    src = "https://cdn.example/show.mp3" controls preload="none"></p>',
+      '<video src="v.mp4"><source src="v.webm"><p>No video</p></video>',
+      '<h2>Title<svg width="16" height="16" viewBox="0 0 24 24"><path d="M0"/></svg></h2>',
+      "<math><mi>x</mi></math>",
+      '<iframe src="https://youtube.example/embed"></iframe>',
+      "<script>alert(1)</script><style>p{}</style><!-- note -->",
+    ].join("");
+    expect(cleanArticleHtml(html, BASE)).toBe("<p>Listen: </p><h2>Title</h2>");
+  });
+
+  it("removes styles and layout attributes", () => {
+    const html =
+      '<table style="width: 100%" class="x"><tbody><tr><td colspan="2" width="50" style="color:red">A</td></tr></tbody></table>' +
+      '<div tabindex="-1" class="heading-wrapper"><h4 id="x" data-a="1">Head</h4></div>' +
+      '<p style="padding-top: 1.5em" align="center">Text</p>';
+    expect(cleanArticleHtml(html, BASE)).toBe(
+      '<table><tbody><tr><td colspan="2">A</td></tr></tbody></table><div><h4>Head</h4></div><p>Text</p>',
+    );
+  });
+
+  it("keeps the contents of unknown and inline wrapper elements", () => {
+    const html =
+      '<section><span class="line"><span style="color:#f00">const</span> x</span></section><custom-el>Hi</custom-el>';
+    expect(cleanArticleHtml(html, BASE)).toBe("<div>const x</div>Hi");
+  });
+
+  it("makes links and images absolute and keeps only usable ones", () => {
+    const html =
+      '<a href="/about" target="_blank" rel="x">About</a> <a href="#top">top</a> <a href="javascript:alert(1)">bad</a>' +
+      '<img src="/a.png" width="800" height="600" alt="A" class="wide">' +
+      '<img src="data:image/gif;base64,R0lGOD" data-src="https://cdn.example/lazy.jpg">' +
+      '<img src="data:image/png;base64,AAAA">' +
+      '<picture><source srcset="b.avif"><img src="b.jpg"></picture>';
+    expect(cleanArticleHtml(html, BASE)).toBe(
+      '<a href="https://blog.example/about">About</a> <a>top</a> <a>bad</a>' +
+        '<img src="https://blog.example/a.png" alt="A">' +
+        '<img src="https://cdn.example/lazy.jpg" alt="">' +
+        '<img src="https://blog.example/posts/b.jpg" alt="">',
+    );
+  });
+
+  it("keeps text formatting and code", () => {
+    const html =
+      '<blockquote><p><strong>Bold</strong> and <em>italic</em></p></blockquote><pre><code class="lang-js">a &lt; b</code></pre><ul><li>One</li></ul>';
+    expect(cleanArticleHtml(html, null)).toBe(
+      "<blockquote><p><strong>Bold</strong> and <em>italic</em></p></blockquote><pre><code>a &lt; b</code></pre><ul><li>One</li></ul>",
+    );
+  });
+});
