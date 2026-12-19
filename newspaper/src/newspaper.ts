@@ -131,8 +131,14 @@ export function storyChapter(story: Story): Chapter {
 }
 
 // Downloads an image for the book. Images that are too large or slow are left out.
+// Many image servers send WebP or AVIF only if the request accepts it, so ask
+// for the formats a Kindle can show.
 async function fetchImage(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const response = await fetch(input, { ...init, signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS) });
+  const response = await fetch(input, {
+    ...init,
+    headers: { accept: "image/jpeg, image/png, image/gif" },
+    signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
+  });
   const length = Number(response.headers.get("content-length") ?? 0);
   if (length > MAX_IMAGE_BYTES) {
     await response.body?.cancel();
@@ -141,7 +147,15 @@ async function fetchImage(input: RequestInfo | URL, init?: RequestInit): Promise
   return response;
 }
 
-function dropLargeImages(image: RawImage): RawImage | null {
+// The image types that stay in the book. Amazon changes a book that has SVG
+// images to a fixed layout (error E016), and WebP is not dependable on a
+// Kindle, so only JPEG, PNG and GIF stay.
+const KINDLE_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif"]);
+
+export function keepImage(image: RawImage): RawImage | null {
+  if (!KINDLE_IMAGE_TYPES.has(image.mime.split(";")[0].trim().toLowerCase())) {
+    return null;
+  }
   return image.data.byteLength > MAX_IMAGE_BYTES ? null : image;
 }
 
@@ -157,7 +171,7 @@ export async function buildEdition(stories: Array<Story>, now: number): Promise<
     tocTitle: "Contents",
     chapters: stories.map(storyChapter),
     fetch: fetchImage,
-    transformImage: dropLargeImages,
+    transformImage: keepImage,
   };
   let epub = await generateEpub(options);
   // A day with many pictures can make the book too large to send. Then send it

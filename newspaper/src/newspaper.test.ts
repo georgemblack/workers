@@ -6,6 +6,7 @@ import {
   chicagoHour,
   chicagoLongDate,
   collectStories,
+  keepImage,
   storyChapter,
 } from "./newspaper";
 import type { Story } from "./newspaper";
@@ -123,5 +124,20 @@ describe("buildEdition", () => {
     expect(strFromU8(files.mimetype)).toBe("application/epub+zip");
     const opf = Object.entries(files).find(([name]) => name.endsWith(".opf"));
     expect(opf && strFromU8(opf[1])).toContain("Newspaper Dec 19th, 2026");
+  });
+});
+
+describe("keepImage", () => {
+  const data = new Uint8Array([1, 2, 3]);
+  it("keeps JPEG, PNG and GIF only", () => {
+    expect(keepImage({ data, mime: "image/jpeg" })).not.toBeNull();
+    expect(keepImage({ data, mime: "image/png; charset=binary" })).not.toBeNull();
+    expect(keepImage({ data, mime: "image/gif" })).not.toBeNull();
+    expect(keepImage({ data, mime: "image/svg+xml" })).toBeNull();
+    expect(keepImage({ data, mime: "image/webp" })).toBeNull();
+  });
+
+  it("drops images that are too large", () => {
+    expect(keepImage({ data: new Uint8Array(1_500_001), mime: "image/jpeg" })).toBeNull();
   });
 });

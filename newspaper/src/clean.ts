@@ -134,6 +134,9 @@ function cleanElement(element: Element, base: string | null): Array<ChildNode> {
     return [];
   }
   element.childNodes = cleanNodes(element.childNodes, base, element);
+  if (tag === "table") {
+    return cleanTable(element);
+  }
   if (TO_DIV.has(tag)) {
     element.tagName = "div";
     element.nodeName = "div";
@@ -160,6 +163,75 @@ function cleanElement(element: Element, base: string | null): Array<ChildNode> {
 
   element.attrs = kept;
   return [element];
+}
+
+// Tables larger than this become lists. Amazon changes a book with large or
+// complex tables to a fixed layout (error E016).
+const MAX_TABLE_COLUMNS = 4;
+const MAX_TABLE_ROWS = 12;
+
+function children(element: Element): Array<Element> {
+  return element.childNodes.filter((node): node is Element => "tagName" in node);
+}
+
+function textOf(node: ChildNode): string {
+  if (node.nodeName === "#text" && "value" in node) {
+    return node.value;
+  }
+  // A <br> in a cell separates lines, so keep a space there.
+  if ("tagName" in node && node.tagName === "br") {
+    return " ";
+  }
+  return "childNodes" in node ? node.childNodes.map(textOf).join("") : "";
+}
+
+function cellText(cell: Element): string {
+  return textOf(cell).replaceAll(/\s+/g, " ").trim();
+}
+
+function escapeHtml(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+// Keeps a small table as it is. A large table becomes a list with one item
+// for each row, such as "Rule: Block; Action: Log".
+function cleanTable(table: Element): Array<ChildNode> {
+  const rows: Array<Element> = [];
+  for (const child of children(table)) {
+    if (child.tagName === "tr") {
+      rows.push(child);
+    } else if (["thead", "tbody", "tfoot"].includes(child.tagName)) {
+      rows.push(...children(child).filter((row) => row.tagName === "tr"));
+    }
+  }
+  const cells = rows.map((row) =>
+    children(row).filter((cell) => ["td", "th"].includes(cell.tagName)),
+  );
+  const columns = Math.max(0, ...cells.map((row) => row.length));
+  if (columns <= MAX_TABLE_COLUMNS && rows.length <= MAX_TABLE_ROWS) {
+    table.attrs = [];
+    return [table];
+  }
+
+  // The first row is the header if all of its cells are <th>.
+  const first = cells[0] ?? [];
+  const hasHeader = first.length > 0 && first.every((cell) => cell.tagName === "th");
+  const headers = hasHeader ? first.map(cellText) : [];
+  const items = (hasHeader ? cells.slice(1) : cells)
+    .map((row) =>
+      row
+        .map((cell, index) => {
+          const value = escapeHtml(cellText(cell));
+          const header = headers[index];
+          return header ? `<strong>${escapeHtml(header)}:</strong> ${value}` : value;
+        })
+        .filter((part) => !part.endsWith(":</strong> ") && part !== "")
+        .join("; "),
+    )
+    .filter((item) => item !== "")
+    .map((item) => `<li>${item}</li>`)
+    .join("");
+  return items ? parseFragment(`<ul>${items}</ul>`).childNodes : [];
 }
 
 function cleanNodes(

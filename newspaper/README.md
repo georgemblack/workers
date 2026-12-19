@@ -10,6 +10,7 @@ It lives at [newspaper.georgeblack.workers.dev](https://newspaper.georgeblack.wo
 - **The cron job** runs at 22:00 and 23:00 UTC. Only the run at 5 PM in Chicago sends, so the time stays correct through daylight saving time.
 - **Articles** come from the feed's own content (`content:encoded`, Atom `<content>` or JSON Feed `content_html`), or from the summary if the feed has no full text. Articles without a date are skipped. Nothing records which articles were sent: each edition is the 24 hours before the cron run.
 - **The EPUB** is made with [Quarto](https://jsr.io/@voidberg/quarto), one chapter for each article, with images included. If the book is larger than 15 MiB, it is made again without images.
+- **Kindle layout:** Amazon delivers a book with a fixed layout, like a PDF (error E016), if it has anything that can't reflow. So `src/clean.ts` keeps only text elements and removes audio, video, SVG, math, embeds, links and inline styles. Tables with more than 4 columns or 12 rows become lists. Only JPEG, PNG and GIF images stay; SVG, WebP, AVIF, HEIC and images over 1.5 MB are left out.
 - **Email** goes through Cloudflare Email Sending (the `EMAIL` binding) from `SENDER_EMAIL` to the `KINDLE_EMAIL` secret. The sender must be on the Kindle's approved sender list (Amazon → Manage Your Content and Devices → Preferences → Personal Document Settings).
 - **`SEND_ENABLED`** must be `"true"` to send. With any other value, the worker makes the EPUB and logs what it would send.
 

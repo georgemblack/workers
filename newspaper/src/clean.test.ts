@@ -55,4 +55,36 @@ describe("cleanArticleHtml", () => {
       "<blockquote><p><strong>Bold</strong> and <em>italic</em></p></blockquote><pre><code>a &lt; b</code></pre><ul><li>One</li></ul>",
     );
   });
+
+  it("keeps small tables", () => {
+    const html = "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>";
+    expect(cleanArticleHtml(html, null)).toBe(
+      "<table><tbody><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></tbody></table>",
+    );
+  });
+
+  it("makes wide tables into lists", () => {
+    const header =
+      "<tr><th>Ruleset</th><th>Rule ID</th><th>Description</th><th>Old</th><th>New</th></tr>";
+    const html =
+      `<table><thead>${header}</thead><tbody>` +
+      "<tr><td>Managed</td><td><code>abc</code></td><td>CVE &lt;1&gt;</td><td>Log</td><td>Block</td></tr>" +
+      "<tr><td>Managed</td><td>def</td><td></td><td>N/A</td><td>Block<br>now</td></tr>" +
+      "</tbody></table>";
+    expect(cleanArticleHtml(html, null)).toBe(
+      "<ul>" +
+        "<li><strong>Ruleset:</strong> Managed; <strong>Rule ID:</strong> abc; <strong>Description:</strong> CVE &lt;1&gt;; <strong>Old:</strong> Log; <strong>New:</strong> Block</li>" +
+        "<li><strong>Ruleset:</strong> Managed; <strong>Rule ID:</strong> def; <strong>Old:</strong> N/A; <strong>New:</strong> Block now</li>" +
+        "</ul>",
+    );
+  });
+
+  it("makes long tables without a header into lists", () => {
+    const rows = Array.from({ length: 13 }, (_, i) => `<tr><td>Row ${i}</td><td>x</td></tr>`).join(
+      "",
+    );
+    const result = cleanArticleHtml(`<table>${rows}</table>`, null);
+    expect(result.startsWith("<ul><li>Row 0; x</li>")).toBe(true);
+    expect(result.match(/<li>/g)).toHaveLength(13);
+  });
 });
