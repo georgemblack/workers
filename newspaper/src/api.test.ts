@@ -76,6 +76,18 @@ describe("feeds API", () => {
     const body: unknown = await list.json();
     expect(body).toMatchObject({ feeds: [{ title: "Example Blog" }, { title: "Site" }] });
 
+    const rename = (id: number, title: string) =>
+      call(`/api/feeds/${id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title }),
+      });
+    expect(await (await rename(1, "  My blog  ")).json()).toMatchObject({
+      feed: { id: 1, title: "My blog" },
+    });
+    expect((await rename(1, "  ")).status).toBe(400);
+    expect((await rename(99, "x")).status).toBe(404);
+
     expect((await call("/api/feeds/1", { method: "DELETE" })).status).toBe(200);
     expect((await call("/api/feeds/1", { method: "DELETE" })).status).toBe(404);
   });

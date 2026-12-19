@@ -14,6 +14,7 @@ import {
 import {
   NewspaperIcon,
   PaperPlaneTiltIcon,
+  PencilSimpleIcon,
   PlusIcon,
   RssIcon,
   TrashIcon,
@@ -158,6 +159,7 @@ function SendNow() {
 
 function FeedList({ feeds }: { feeds: Array<Feed> }) {
   const [deleting, setDeleting] = useState<Feed | null>(null);
+  const [editing, setEditing] = useState<Feed | null>(null);
 
   if (feeds.length === 0) {
     return <Empty icon={<RssIcon size={32} />} title="No feeds yet" />;
@@ -191,6 +193,14 @@ function FeedList({ feeds }: { feeds: Array<Feed> }) {
                 <Button
                   variant="ghost"
                   shape="square"
+                  aria-label={`Rename ${feed.title}`}
+                  onClick={() => setEditing(feed)}
+                >
+                  <PencilSimpleIcon size={18} />
+                </Button>
+                <Button
+                  variant="ghost"
+                  shape="square"
                   aria-label={`Remove ${feed.title}`}
                   onClick={() => setDeleting(feed)}
                 >
@@ -201,8 +211,61 @@ function FeedList({ feeds }: { feeds: Array<Feed> }) {
           </ul>
         </LayerCard.Primary>
       </LayerCard>
+      {editing && <RenameDialog feed={editing} onClose={() => setEditing(null)} />}
       <DeleteDialog feed={deleting} onClose={() => setDeleting(null)} />
     </>
+  );
+}
+
+// Changes a feed's title. It's mounted only while open, so the field starts
+// with the current title each time.
+function RenameDialog({ feed, onClose }: { feed: Feed; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [title, setTitle] = useState(feed.title);
+  const rename = useMutation({
+    mutationFn: (next: string) => api.renameFeed(feed.id, next),
+    onSuccess: () => {
+      onClose();
+      void queryClient.invalidateQueries({ queryKey: keys.feeds });
+    },
+    onError: (error) => {
+      toasts.add({ title: "That didn't work", description: errorMessage(error), variant: "error" });
+    },
+  });
+
+  return (
+    <Dialog.Root open onOpenChange={(next) => !next && onClose()}>
+      <Dialog className="px-6 py-5">
+        <form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (title.trim()) {
+              rename.mutate(title.trim());
+            }
+          }}
+        >
+          <Dialog.Title className="text-base font-semibold">Rename feed</Dialog.Title>
+          <Input
+            label="Title"
+            className="w-full"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+          />
+          <div className="flex justify-end gap-2">
+            <Dialog.Close render={(props) => <Button {...props}>Cancel</Button>} />
+            <Button
+              type="submit"
+              variant="primary"
+              loading={rename.isPending}
+              disabled={!title.trim()}
+            >
+              Save
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </Dialog.Root>
   );
 }
 

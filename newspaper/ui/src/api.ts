@@ -41,6 +41,8 @@ export const api = {
   feeds: () => request<{ feeds: Array<Feed> }>("GET", "/api/feeds"),
   addFeed: (url: string) => request<{ feed: Feed }>("POST", "/api/feeds", { url }),
   publish: () => request<{ articles: number; sent: boolean }>("POST", "/api/publish"),
+  renameFeed: (id: number, title: string) =>
+    request<{ feed: Feed }>("PATCH", `/api/feeds/${id}`, { title }),
   deleteFeed: (id: number) => request<{ ok: true }>("DELETE", `/api/feeds/${id}`),
 };
 

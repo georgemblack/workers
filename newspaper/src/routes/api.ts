@@ -50,11 +50,29 @@ api.post("/feeds", async (c) => {
   }
 });
 
-api.delete("/feeds/:id", async (c) => {
+function feedId(c: Context<Env>): number {
   const id = Number(c.req.param("id"));
   if (!Number.isInteger(id) || id < 1) {
     throw new UserError("Not found.", 404);
   }
+  return id;
+}
+
+// Renames a feed. The title is the feed's name in the newspaper.
+api.patch("/feeds/:id", async (c) => {
+  const id = feedId(c);
+  const { title } = await body(c, z.object({ title: z.string().trim().min(1).max(200) }));
+  const row = await c.env.DB.prepare("UPDATE feeds SET title = ? WHERE id = ? RETURNING *")
+    .bind(title, id)
+    .first<Feed>();
+  if (!row) {
+    throw new UserError("Not found.", 404);
+  }
+  return c.json({ feed: row });
+});
+
+api.delete("/feeds/:id", async (c) => {
+  const id = feedId(c);
   const result = await c.env.DB.prepare("DELETE FROM feeds WHERE id = ?").bind(id).run();
   if (result.meta.changes === 0) {
     throw new UserError("Not found.", 404);

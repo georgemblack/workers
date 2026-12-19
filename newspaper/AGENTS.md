@@ -11,7 +11,7 @@ Layout: `src/` is the Hono API and cron job (`feeds.ts` reads feeds, `newspaper.
 
 Rules:
 
-- Keep the UI to one page: add and remove feeds, and a "Send now" button for testing. No header, navigation or footer.
+- Keep the UI to one page: add, rename and remove feeds, and a "Send now" button for testing. No header, navigation or footer.
 - Times are stored as UTC milliseconds. Scheduling and display use America/Chicago.
 - The cron runs at 22:00 and 23:00 UTC and sends only at 17:00 in Chicago. Keep it that way so daylight saving time works.
 - Do not store which articles were sent. Each edition is the 24 hours before the cron run.
