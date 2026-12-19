@@ -33,7 +33,7 @@ describe("cleanArticleHtml", () => {
     expect(cleanArticleHtml(html, BASE)).toBe("<div>const x</div>Hi");
   });
 
-  it("makes links and images absolute and keeps only usable ones", () => {
+  it("removes links but keeps their text, and makes images absolute", () => {
     const html =
       '<a href="/about" target="_blank" rel="x">About</a> <a href="#top">top</a> <a href="javascript:alert(1)">bad</a>' +
       '<img src="/a.png" width="800" height="600" alt="A" class="wide">' +
@@ -41,7 +41,7 @@ describe("cleanArticleHtml", () => {
       '<img src="data:image/png;base64,AAAA">' +
       '<picture><source srcset="b.avif"><img src="b.jpg"></picture>';
     expect(cleanArticleHtml(html, BASE)).toBe(
-      '<a href="https://blog.example/about">About</a> <a>top</a> <a>bad</a>' +
+      "About top bad" +
         '<img src="https://blog.example/a.png" alt="A">' +
         '<img src="https://cdn.example/lazy.jpg" alt="">' +
         '<img src="https://blog.example/posts/b.jpg" alt="">',

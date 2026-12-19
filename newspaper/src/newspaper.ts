@@ -121,15 +121,11 @@ export function storyChapter(story: Story): Chapter {
   const byline = [story.feed, story.author, time].flatMap((part) =>
     part ? [escapeHtml(part)] : [],
   );
-  const link = story.url
-    ? `<p class="source"><a href="${escapeHtml(story.url)}">Read the original</a></p>`
-    : "";
   return {
     title: story.title,
     html: [
       `<p class="byline"><em>${byline.join(" · ")}</em></p>`,
       cleanArticleHtml(story.html, story.url),
-      link,
     ].join("\n"),
   };
 }

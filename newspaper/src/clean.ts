@@ -4,7 +4,8 @@
 // Amazon changes an EPUB to a fixed layout (error E016, "similar to PDF") if
 // it finds things that can't reflow: audio, video, SVG, math and complex
 // layout. Web articles have many of these, so this keeps only a small set of
-// text elements and attributes, and removes all the rest.
+// text elements and attributes, and removes all the rest. Links are removed
+// too (their text stays), because nobody follows them on the Kindle.
 
 import { parseFragment, serialize } from "parse5";
 import type { DefaultTreeAdapterMap } from "parse5";
@@ -42,7 +43,6 @@ const REMOVE = new Set([
 // Elements to keep. Other elements (span, section, picture, custom elements
 // and so on) are removed, but their contents stay.
 const KEEP = new Set([
-  "a",
   "abbr",
   "b",
   "blockquote",
@@ -107,7 +107,6 @@ const TO_DIV = new Set([
 // The only attributes that stay, for each element. All others (style, class,
 // width, height, data-*, and so on) are removed.
 const ATTRIBUTES = new Map([
-  ["a", ["href"]],
   ["img", ["src", "alt"]],
   ["td", ["colspan", "rowspan"]],
   ["th", ["colspan", "rowspan"]],
@@ -159,14 +158,6 @@ function cleanElement(element: Element, base: string | null): Array<ChildNode> {
     return [element];
   }
 
-  if (element.tagName === "a") {
-    const href = attribute(element, "href") ?? "";
-    // Links within the original page don't work in the book.
-    const target = href.startsWith("#") ? null : absolute(href, base);
-    element.attrs = target ? [{ name: "href", value: target }] : [];
-    return [element];
-  }
-
   element.attrs = kept;
   return [element];
 }
@@ -195,8 +186,8 @@ function cleanNodes(
   return result;
 }
 
-// Returns clean HTML for the article. Relative links and image URLs are made
-// absolute with `base`, the article's own URL.
+// Returns clean HTML for the article. Relative image URLs are made absolute
+// with `base`, the article's own URL.
 export function cleanArticleHtml(html: string, base: string | null): string {
   const fragment = parseFragment(html);
   fragment.childNodes = cleanNodes(fragment.childNodes, base, null);

@@ -91,7 +91,7 @@ describe("collectStories", () => {
 });
 
 describe("storyChapter", () => {
-  it("adds a byline and link, removes scripts and makes URLs absolute", () => {
+  it("adds a byline, removes scripts and links, and makes image URLs absolute", () => {
     const chapter = storyChapter({
       feed: "Blog",
       title: "Post",
@@ -104,8 +104,8 @@ describe("storyChapter", () => {
     expect(chapter.html).toContain("Blog · Ada &lt;Lovelace&gt; · Dec 19, 5:00 PM");
     expect(chapter.html).not.toContain("script");
     expect(chapter.html).toContain('src="https://blog.example/a.png"');
-    expect(chapter.html).toContain("<a>top</a>");
-    expect(chapter.html).toContain('<a href="https://blog.example/posts/1">Read the original</a>');
+    expect(chapter.html).toContain("top");
+    expect(chapter.html).not.toContain("<a");
   });
 });
 
