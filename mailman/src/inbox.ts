@@ -70,15 +70,16 @@ async function processEmail(
   log.category = action.category;
   log.mailbox = action.mailbox;
 
-  if (action.newspaper) {
+  const { send } = action;
+  if (send?.to === "newspaper") {
     // If this throws, the email is left untouched so the next run can try again.
     log.newspaperStored = await sendToNewspaper(env, config, email);
   }
 
-  if (action.notify) {
+  if (send?.to === "phone") {
     // Fall back to the sender and subject if the model returns nothing.
     const summary = (await summarize(env, email)) || `${email.from}: ${email.subject}`;
-    log.notification = `${action.emoji} ${summary}`;
+    log.notification = `${send.emoji} ${summary}`;
     // If this throws, the email is left untouched so the next run can try again.
     await sendNotification(env, email.id, log.notification);
   }
@@ -90,5 +91,5 @@ async function processEmail(
     await forgetConfig(env);
     throw error;
   }
-  log.outcome = action.newspaper ? "newspaper" : action.notify ? "notified" : "moved";
+  log.outcome = send?.to === "newspaper" ? "newspaper" : send ? "notified" : "moved";
 }
