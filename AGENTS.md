@@ -16,6 +16,7 @@ This project is a monorepo containing personal Cloudflare workers. Each top-leve
 * `newspaper`: Emails a daily EPUB of new RSS articles and inbox newsletters to my Kindle, with a React UI to manage the feeds
 * `tbdev`: Test worker that uses many bindings and writes example logs, traces and errors for the dashboard
 * `pds`: Single-user AT Protocol Personal Data Server. It stays on wrangler and can use different Node and pnpm versions. Leave it out of repo-wide changes unless asked
+  * TODO: Remove the temporary patch `pds/patches/@atcute__identity-resolver@1.2.3.patch` when a Cirrus release accepts `application/did+json` DID documents (`@atcute/identity-resolver` 3.0.2 accepts them). Without the patch or that release, Tangled fails with "DID not found". Check this at each Cirrus upgrade
 
 Some projects (`blackmarket`, `brain2`, `didwatch` and `newspaper`) have their own `AGENTS.md` with more instructions. Read it before you change that project.
 
