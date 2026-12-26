@@ -1,0 +1,11 @@
+diff --git a/dist/did/utils.js b/dist/did/utils.js
+index b7b78deb2a7541d293c2f4495c3fdb109ea4d670..37829bdbb7c42884bd4cdd6f331bcbbc1e53d0a6 100644
+--- a/dist/did/utils.js
++++ b/dist/did/utils.js
+@@ -1,4 +1,4 @@
+ import { defs } from '@atcute/identity';
+ import { isResponseOk, parseResponseAsJson, pipe, validateJsonWith } from '@atcute/util-fetch';
+-export const fetchDocHandler = pipe(isResponseOk, parseResponseAsJson(/^application\/(did\+ld\+)?json$/, 20 * 1024), validateJsonWith(defs.didDocument, { mode: 'passthrough' }));
++export const fetchDocHandler = pipe(isResponseOk, parseResponseAsJson(/^application\/(did\+(ld\+)?)?json$/, 20 * 1024), validateJsonWith(defs.didDocument, { mode: 'passthrough' }));
+ //# sourceMappingURL=utils.js.map
+\ No newline at end of file
