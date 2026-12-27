@@ -3,3 +3,4 @@ allowBuilds:
   workerd: true
 patchedDependencies:
   '@atcute/identity-resolver@1.2.3': patches/@atcute__identity-resolver@1.2.3.patch
+  '@getcirrus/oauth-provider@0.8.0': patches/@getcirrus__oauth-provider@0.8.0.patch

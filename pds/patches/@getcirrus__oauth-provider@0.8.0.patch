@@ -1,0 +1,49 @@
+diff --git a/dist/index.js b/dist/index.js
+index b770148d49c3b9a6279a1996d595efa49bb00683..38f7d68e955f14f6b2e65535f61ef3d1ea4f05d6 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -368,6 +368,17 @@ function generateRequestUri() {
+ 	return REQUEST_URI_PREFIX + randomString(32);
+ }
+ /**
++* Local patch: Accept any port for a client that registered an
++* "http://127.0.0.1/" redirect URI without a port (RFC 8252, section 7.3).
++* A command-line app cannot know its port before it starts.
++* All other text in the URI must be the same.
++*/
++function isRegisteredRedirectUri(registeredUris, requestedUri) {
++	if (registeredUris.includes(requestedUri)) return true;
++	const match = /^http:\/\/127\.0\.0\.1:[0-9]{1,5}(\/.*)$/.exec(requestedUri);
++	return match !== null && registeredUris.includes(`http://127.0.0.1${match[1]}`);
++}
++/**
+ * Required OAuth parameters for authorization request
+ */
+ const REQUIRED_PARAMS = [
+@@ -441,7 +452,7 @@ var PARHandler = class {
+ 		} catch (e) {
+ 			return this.errorResponse("invalid_client", `Failed to resolve client: ${e instanceof Error ? e.message : String(e)}`, 400);
+ 		}
+-		if (!client.redirectUris.includes(params.redirect_uri)) return this.errorResponse("invalid_request", "redirect_uri is not registered for this client", 400);
++		if (!isRegisteredRedirectUri(client.redirectUris, params.redirect_uri)) return this.errorResponse("invalid_request", "redirect_uri is not registered for this client", 400);
+ 		const scope = params.scope ?? ATPROTO_SCOPE;
+ 		params.scope = scope;
+ 		const allowIncludes = !!this.permissionSetResolver;
+@@ -2069,7 +2080,7 @@ var ATProtoOAuthProvider = class {
+ 		} catch (e) {
+ 			return await this.renderError("invalid_client", `Failed to resolve client: ${e}`);
+ 		}
+-		if (!client.redirectUris.includes(params.redirect_uri)) return await this.renderError("invalid_request", "Invalid redirect_uri for this client");
++		if (!isRegisteredRedirectUri(client.redirectUris, params.redirect_uri)) return await this.renderError("invalid_request", "Invalid redirect_uri for this client");
+ 		const scope = params.scope ?? ATPROTO_SCOPE;
+ 		params.scope = scope;
+ 		const allowIncludes = !!this.permissionSetResolver;
+@@ -2513,7 +2524,7 @@ var ATProtoOAuthProvider = class {
+ 				headers: { "Content-Type": "application/json" }
+ 			});
+ 		}
+-		if (!client.redirectUris.includes(oauthParams.redirect_uri)) return new Response(JSON.stringify({ error: "Invalid redirect_uri for this client" }), {
++		if (!isRegisteredRedirectUri(client.redirectUris, oauthParams.redirect_uri)) return new Response(JSON.stringify({ error: "Invalid redirect_uri for this client" }), {
+ 			status: 400,
+ 			headers: { "Content-Type": "application/json" }
+ 		});

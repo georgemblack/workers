@@ -17,6 +17,7 @@ This project is a monorepo containing personal Cloudflare workers. Each top-leve
 * `tbdev`: Test worker that uses many bindings and writes example logs, traces and errors for the dashboard
 * `pds`: Single-user AT Protocol Personal Data Server. It stays on wrangler and can use different Node and pnpm versions. Leave it out of repo-wide changes unless asked
   * TODO: Remove the temporary patch `pds/patches/@atcute__identity-resolver@1.2.3.patch` when a Cirrus release accepts `application/did+json` DID documents (`@atcute/identity-resolver` 3.0.2 accepts them). Without the patch or that release, Tangled fails with "DID not found". Check this at each Cirrus upgrade
+  * TODO: Remove the temporary patch `pds/patches/@getcirrus__oauth-provider@0.8.0.patch` when a Cirrus release accepts any port for `http://127.0.0.1` redirect URIs (https://github.com/ascorbic/cirrus/pull/283). Without the patch or that release, `tangled auth login` fails with "redirect_uri is not registered for this client". Check this at each Cirrus upgrade
 
 Some projects (`blackmarket`, `brain2`, `didwatch` and `newspaper`) have their own `AGENTS.md` with more instructions. Read it before you change that project.
 
